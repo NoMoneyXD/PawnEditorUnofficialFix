@@ -25,4 +25,5 @@
         <li>Ludeon.RimWorld</li>
         <li>ISOREX.PawnEditor</li>
     </loadAfter>
-    <description>Unofficial Harmony bug-fix patch for Pawn Editor on RimWorld 1.7.</ModMetaData>
+    <description>Unofficial Harmony bug-fix patch for Pawn Editor on RimWorld 1.7.</description>
+</ModMetaData>
