@@ -2,7 +2,7 @@
 <ModMetaData>
     <name>Pawn Editor Unofficial Fix</name>
     <author>NoMoneyXD</author>
-    <packageId>nomoneyxd.pawn_editor_unofficial_fix</packageId>
+    <packageId>nomoneyxd.pawneditorunofficialfix</packageId>
     <modVersion>1.2.0</modVersion>
     <supportedVersions>
         <li>1.7</li>
