@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ModMetaData>
+    <name>Pawn Editor Unofficial Fix</name>
+    <author>NoMoneyXD</author>
+    <packageId>nomoneyxd.pawn_editor_unofficial_fix</packageId>
+    <modVersion>1.2.0</modVersion>
+    <supportedVersions>
+        <li>1.7</li>
+    </supportedVersions>
+    <modDependencies>
+        <li>
+            <packageId>brrainz.harmony</packageId>
+            <displayName>Harmony</displayName>
+            <downloadUrl>https://github.com/pardeike/HarmonyRimWorld/releases/latest</downloadUrl>
+            <steamWorkshopUrl>https://steamcommunity.com/workshop/filedetails/?id=2009463077</steamWorkshopUrl>
+        </li>
+        <li>
+            <packageId>ISOREX.PawnEditor</packageId>
+            <displayName>Pawn Editor</displayName>
+            <steamWorkshopUrl>https://steamcommunity.com/workshop/filedetails/?id=3219801790</steamWorkshopUrl>
+        </li>
+    </modDependencies>
+    <loadAfter>
+        <li>brrainz.harmony</li>
+        <li>Ludeon.RimWorld</li>
+        <li>ISOREX.PawnEditor</li>
+    </loadAfter>
+    <description>Unofficial Harmony bug-fix patch for Pawn Editor on RimWorld 1.7.</ModMetaData>

@@ -1,0 +1,38 @@
+# Pawn Editor Unofficial Fix
+
+由 DeepSeek-V4.1-Flash-1214 制作。
+
+[Pawn Editor](https://steamcommunity.com/sharedfiles/filedetails/?id=3219801790) 的非官方 RimWorld 1.7 Harmony 修复补丁。
+
+> 本补丁不修改 Pawn Editor，与 Pawn Editor 原作者无关，未获得其认可或担保
+
+[English](README.md)
+
+## 修复内容
+
+- **Pawn 引用保存/加载**：Pawn Editor 的内联引用钩子只附加到 `Scribe_References.Look<ILoadReferenceable>()`，而 RimWorld 调用的是封闭实例化，例如 `Look<Faction>()`、`Look<Pawn>()` 和 `Look<Ideo>()`。在 RimWorld 1.7 的 Harmony 3 环境下，这些调用会绕过该钩子，因此派系、文化、政策、关系和社会想法会被保存为裸 LoadID，并在加载时变为 null 或随机对象。本补丁将 Pawn Editor 的现有逻辑附加到该开放泛型方法上，从而覆盖所有 `T : ILoadReferenceable`。
+- **加载时文化确信度**：嵌套的 `Pawn_IdeoTracker` 实例会在顶层 Pawn 之前解析 `"__FACTIONIDEO"`，此时 Pawn Editor 的 `currentPawn` 为 null。原版随后会分配一个随机回退文化，并随机化认可度。本补丁会回退到当前正在加载的 Pawn。
+- **Thought 删除**：Thought 行的删除按钮没有绑定到该行所属的组。点击任意行都会读取共享的静态 `NeedsCardUtility.thoughtGroup` 列表，而该列表在 `GetRows()` 之后只包含最后一个组。加载后，它还可能包含旧的 `Thought_Memory` 对象，从而产生 `Tried to remove memory thought ... but it's not here` 错误。现在每一行都会删除自己捕获的组。
+- **加载后编辑器表格缓存过期**：`UITable` 只在目标的 `GetHashCode()` 发生变化时才会失效，但 Pawn Editor 会原地覆盖选中的 Pawn。本补丁会在文件加载后清除 Pawn Editor 的表格缓存，因此无需切换 Pawn，Thoughts 和其他标签页内容也会刷新。
+
+## 依赖与加载顺序
+
+- [Harmony](https://steamcommunity.com/sharedfiles/filedetails/?id=2009463077)（`brrainz.harmony`）
+- 游戏本体和 DLC
+- [Pawn Editor](https://steamcommunity.com/sharedfiles/filedetails/?id=3219801790)（`ISOREX.PawnEditor`）
+- **Pawn Editor Unofficial Fix**
+
+## 安装
+
+将压缩包中的 `PawnEditorUnofficialFix` 文件夹解压到 `RimWorld/Mods/`，启用后排在 Pawn Editor 下方即可。
+
+## 说明
+
+- 本模组没有设置项，也不添加任何内容。
+- 现有的 Pawn Editor 1.6 内联 XML 文件仍然兼容。
+- 在 1.7 引用 bug 生效期间保存的 Pawn 文件只包含 LoadID，缺少被引用对象的数据。应用本补丁后，这些 Pawn 必须重新保存。
+- 日志前缀：`[Pawn Editor Unofficial Fix]`。
+
+## 构建
+
+需要 .NET 10 SDK、RimWorld 1.7 的 `Assembly-CSharp.dll` 和 `UnityStubs.dll`、Harmony 3 的 `0Harmony.dll`，以及 Pawn Editor 1.7 的 `PawnEditor.dll`。

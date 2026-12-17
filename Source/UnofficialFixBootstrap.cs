@@ -1,0 +1,143 @@
+using System;
+using System.Linq;
+using System.Reflection;
+using HarmonyLib;
+using PawnEditor;
+using Verse;
+
+namespace PawnEditorUnofficialFix
+{
+    /// <summary>
+    /// Pawn Editor 1.7 patches Scribe_References.Look&lt;ILoadReferenceable&gt;().
+    /// Pawn.Editor's game calls are closed instantiations such as Look&lt;Faction&gt;().
+    /// Harmony 3 on RimWorld 1.7 applies a closed patch only to that exact instantiation,
+    /// so those calls bypass Pawn Editor's inline reference serializer.
+    ///
+    /// Patching the open generic definition covers all T : ILoadReferenceable, including
+    /// types added by other mods. The prefix delegates to Pawn Editor's existing logic;
+    /// it does not replace or change Pawn Editor's files or its own Harmony instance.
+    /// </summary>
+    [StaticConstructorOnStartup]
+    public static class UnofficialFixBootstrap
+    {
+        public const string HarmonyId = "nomoneyxd.pawneditorunofficialfix";
+
+        static UnofficialFixBootstrap()
+        {
+            try
+            {
+                UnofficialFixPatches.Install();
+            }
+            catch (Exception ex)
+            {
+                Log.Error("[Pawn Editor Unofficial Fix] Failed to install reference-save patch. " +
+                          "No save or load should be attempted until this is fixed.\n" + ex);
+            }
+        }
+    }
+
+    public static partial class UnofficialFixPatches
+    {
+        private static bool installed;
+        private static FieldInfo currentlyWorkingField;
+        private static FieldInfo currentPawnField;
+        private static FieldInfo currentItemField;
+
+        public static void Install()
+        {
+            if (installed) return;
+
+            // Do not select the WeakReference<T> overload.
+            MethodInfo look = typeof(Scribe_References)
+                .GetMethods(BindingFlags.Public | BindingFlags.Static)
+                .Single(method =>
+                {
+                    if (method.Name != nameof(Scribe_References.Look) || !method.IsGenericMethodDefinition)
+                        return false;
+                    ParameterInfo[] parameters = method.GetParameters();
+                    if (parameters.Length != 3 || !parameters[0].ParameterType.IsByRef)
+                        return false;
+                    Type elementType = parameters[0].ParameterType.GetElementType();
+                    return elementType != null && elementType.IsGenericParameter;
+                });
+
+            MethodInfo prefix = typeof(UnofficialFixPatches)
+                .GetMethod(nameof(LookPrefix), BindingFlags.NonPublic | BindingFlags.Static);
+            if (prefix == null)
+                throw new MissingMethodException(typeof(UnofficialFixPatches).FullName, nameof(LookPrefix));
+
+            currentlyWorkingField = AccessTools.Field(typeof(SaveLoadUtility), "currentlyWorking");
+            currentPawnField = AccessTools.Field(typeof(SaveLoadUtility), "currentPawn");
+            currentItemField = AccessTools.Field(typeof(SaveLoadUtility), "currentItem");
+            if (currentlyWorkingField == null || currentPawnField == null || currentItemField == null)
+                throw new MissingFieldException(typeof(SaveLoadUtility).FullName,
+                    "currentlyWorking/currentPawn/currentItem");
+
+            MethodInfo loadReferenceData = AccessTools.Method(typeof(SaveLoadUtility),
+                nameof(SaveLoadUtility.LoadReferenceData));
+            MethodInfo loadReferenceDataPrefix = typeof(UnofficialFixPatches)
+                .GetMethod(nameof(LoadReferenceDataPrefix), BindingFlags.NonPublic | BindingFlags.Static);
+            if (loadReferenceData == null || loadReferenceDataPrefix == null)
+                throw new MissingMethodException(typeof(SaveLoadUtility).FullName,
+                    nameof(SaveLoadUtility.LoadReferenceData));
+
+            var harmony = new Harmony(UnofficialFixBootstrap.HarmonyId);
+            harmony.Patch(look, prefix: new HarmonyMethod(prefix));
+            harmony.Patch(loadReferenceData, prefix: new HarmonyMethod(loadReferenceDataPrefix));
+            InstallThoughtPatches(harmony);
+            installed = true;
+
+            Log.Message("[Pawn Editor Unofficial Fix] Installed open-generic prefix on " +
+                        "Scribe_References.Look<T>(ref T, string, bool); " +
+                        "Pawn Editor reference interning now applies to every T : ILoadReferenceable. " +
+                        "Also patched Pawn Editor's __FACTIONIDEO/__CURRENTPAWN fallback during load. " +
+                        "Also installed Thought row deletion and post-load table-cache refresh fixes. " +
+                        "Pawn Editor assembly: " + typeof(SaveLoadUtility).Assembly.GetName().Version +
+                        ", Harmony: " + typeof(Harmony).Assembly.GetName().Version);
+        }
+
+        /// <summary>
+        /// Matches Scribe_References.Look&lt;T&gt;(ref T refee, string label, bool saveDestroyedThings = false).
+        /// Pawn Editor already patches the exact ILoadReferenceable instantiation itself; let that
+        /// prefix handle that one so the two owners can never both write the same XML node.
+        /// Every other closed instantiation reaches Pawn Editor's existing InterceptReferences.
+        /// </summary>
+        private static bool LookPrefix<T>(ref T refee, string label) where T : ILoadReferenceable
+        {
+            if (typeof(T) == typeof(ILoadReferenceable)) return true;
+
+            ILoadReferenceable referenceable = refee;
+            bool runOriginal = SaveLoadUtility.InterceptReferences(ref referenceable, label);
+
+            if (!ReferenceEquals(referenceable, refee))
+                refee = referenceable == null ? default(T) : (T)referenceable;
+
+            return runOriginal;
+        }
+
+        /// <summary>
+        /// During FinalizeLoading, ScribeLoader resolves nested IExposables before the top-level Pawn.
+        /// Pawn Editor's currentPawn is set only by a prefix on Pawn.ExposeData, so it is null while
+        /// Pawn_IdeoTracker resolves "__FACTIONIDEO". That used to return null; vanilla then assigns
+        /// a fallback ideo through SetIdeo(), which also randomizes certainty. The top-level item is
+        /// already known to Pawn Editor, so use it as the fallback for the two pawn-relative tokens.
+        /// </summary>
+        private static bool LoadReferenceDataPrefix(string data, ref ILoadReferenceable __result)
+        {
+            if (data != "__FACTIONIDEO" && data != "__CURRENTPAWN") return true;
+            if (!(currentlyWorkingField.GetValue(null) is bool working) || !working) return true;
+
+            Pawn pawn = currentPawnField.GetValue(null) as Pawn;
+            if (pawn == null) pawn = currentItemField.GetValue(null) as Pawn;
+
+            if (data == "__CURRENTPAWN")
+            {
+                __result = pawn;
+                return false;
+            }
+
+            __result = pawn?.Faction?.ideos?.PrimaryIdeo;
+            return false;
+        }
+    }
+}
