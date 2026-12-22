@@ -4,12 +4,19 @@
 
 [Pawn Editor](https://steamcommunity.com/sharedfiles/filedetails/?id=3219801790) 的非官方 RimWorld 1.7 Harmony 修复补丁。
 
-> 本补丁不修改 Pawn Editor，与 Pawn Editor 原作者无关，未获得其认可或担保
+> 本补丁不是 Pawn Editor 的修改版本，且与 Pawn Editor 原作者无关，未获得其认可或担保。
 
 [English](README.md)
 
+## 简介
+
+本补丁修复了 Pawn Editor 原本的各种 Bug。现在你可以正常保存 Pawn 的属性和偏爱颜色、修改 Pawn 的想法，以及加载 Pawn 后刷新编辑器页面。
+
+需要注意的是，偏爱颜色必须是预设颜色。如果你调出来了非预设颜色，补丁会提醒你保存不了。
+
 ## 修复内容
 
+- **偏爱颜色保存**：Pawn Editor 的偏爱颜色回调把选中的颜色写入共享的 `ColorDef.color`，而不是改变 `pawn.story.favoriteColor` 所引用的 `ColorDef`。由于 `Pawn_StoryTracker` 只保存所引用 def 的名称，该编辑在重载/重启后会消失，并在本次会话剩余时间内影响其他使用该 def 的 Pawn。本补丁将匹配的 `ColorDef` 赋给 `pawn.story.favoriteColor`，而不修改共享 def；匹配通过游戏的 `IndistinguishableFrom` 比较进行（颜色冲突时优先 `Misc`/`Ideo`）。没有已加载 `ColorDef` 的自定义颜色会被拒绝并给出简短消息，从而保留之前的颜色。
 - **Pawn 引用保存/加载**：Pawn Editor 的内联引用钩子只附加到 `Scribe_References.Look<ILoadReferenceable>()`，而 RimWorld 调用的是封闭实例化，例如 `Look<Faction>()`、`Look<Pawn>()` 和 `Look<Ideo>()`。在 RimWorld 1.7 的 Harmony 3 环境下，这些调用会绕过该钩子，因此派系、文化、政策、关系和社会想法会被保存为裸 LoadID，并在加载时变为 null 或随机对象。本补丁将 Pawn Editor 的现有逻辑附加到该开放泛型方法上，从而覆盖所有 `T : ILoadReferenceable`。
 - **加载时文化确信度**：嵌套的 `Pawn_IdeoTracker` 实例会在顶层 Pawn 之前解析 `"__FACTIONIDEO"`，此时 Pawn Editor 的 `currentPawn` 为 null。原版随后会分配一个随机回退文化，并随机化认可度。本补丁会回退到当前正在加载的 Pawn。
 - **Thought 删除**：Thought 行的删除按钮没有绑定到该行所属的组。点击任意行都会读取共享的静态 `NeedsCardUtility.thoughtGroup` 列表，而该列表在 `GetRows()` 之后只包含最后一个组。加载后，它还可能包含旧的 `Thought_Memory` 对象，从而产生 `Tried to remove memory thought ... but it's not here` 错误。现在每一行都会删除自己捕获的组。
@@ -31,7 +38,8 @@
 - 本模组没有设置项，也不添加任何内容。
 - 现有的 Pawn Editor 1.6 内联 XML 文件仍然兼容。
 - 在 1.7 引用 bug 生效期间保存的 Pawn 文件只包含 LoadID，缺少被引用对象的数据。应用本补丁后，这些 Pawn 必须重新保存。
-- 日志前缀：`[Pawn Editor Unofficial Fix]`。
+- 用旧版 Pawn Editor 或旧版补丁改过的“偏爱颜色”从未以新颜色写入存档，文件里仍是原来那个颜色定义的名字。更新到 1.3.0 后，请重新选择一次想要的颜色并再次保存该 Pawn。
+- 日志前缀：`[Pawn Editor Unofficial Fix]`。启动时补丁会记录 FavoriteColor 修复是否安装成功。
 
 ## 构建
 

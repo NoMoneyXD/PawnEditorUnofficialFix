@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.0
+
+- Fixed `favoriteColor` edits reverting after a save reload or game restart, the startup log now explicitly reports whether the FavoriteColor fix was installed.
+
 ## 1.2.0
 
 - Added the Thought-row deletion fix: each Delete button now removes the Thought group belonging to the clicked row instead of the shared static final group.

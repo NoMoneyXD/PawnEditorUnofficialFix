@@ -85,6 +85,19 @@ namespace PawnEditorUnofficialFix
             harmony.Patch(look, prefix: new HarmonyMethod(prefix));
             harmony.Patch(loadReferenceData, prefix: new HarmonyMethod(loadReferenceDataPrefix));
             InstallThoughtPatches(harmony);
+
+            bool favoriteColorFixInstalled = false;
+            try
+            {
+                InstallFavoriteColorPatch(harmony);
+                favoriteColorFixInstalled = true;
+            }
+            catch (Exception ex)
+            {
+                Log.Error("[Pawn Editor Unofficial Fix] Could not install the FavoriteColor save fix. " +
+                          "The other fixes are still active, but favorite-color edits will still be lost on reload.\n" + ex);
+            }
+
             installed = true;
 
             Log.Message("[Pawn Editor Unofficial Fix] Installed open-generic prefix on " +
@@ -92,7 +105,10 @@ namespace PawnEditorUnofficialFix
                         "Pawn Editor reference interning now applies to every T : ILoadReferenceable. " +
                         "Also patched Pawn Editor's __FACTIONIDEO/__CURRENTPAWN fallback during load. " +
                         "Also installed Thought row deletion and post-load table-cache refresh fixes. " +
-                        "Pawn Editor assembly: " + typeof(SaveLoadUtility).Assembly.GetName().Version +
+                        (favoriteColorFixInstalled
+                            ? "Also installed the FavoriteColor save fix."
+                            : "WARNING: the FavoriteColor save fix was NOT installed (see error above).") +
+                        " Pawn Editor assembly: " + typeof(SaveLoadUtility).Assembly.GetName().Version +
                         ", Harmony: " + typeof(Harmony).Assembly.GetName().Version);
         }
 
