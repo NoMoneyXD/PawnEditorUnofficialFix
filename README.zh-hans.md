@@ -10,7 +10,7 @@
 
 ## 简介
 
-本补丁修复了 Pawn Editor 原本的各种 Bug。现在你可以正常保存 Pawn 的属性和偏爱颜色、修改 Pawn 的想法、在 Animal/Mech 页面切换 Pawn 时看到正确的年龄，以及加载 Pawn 后刷新编辑器页面。
+本补丁修复了 Pawn Editor 原本的各种 Bug。现在你可以正常保存 Pawn 的属性和偏爱颜色、修改 Pawn 的想法、在动物和机械体页面切换 Pawn 时看到正确的年龄，以及加载 Pawn 后刷新编辑器页面。
 
 需要注意的是，偏爱颜色必须是预设颜色。如果你调出来了非预设颜色，补丁会提醒你保存不了。
 
@@ -20,7 +20,7 @@
 - **加载时文化确信度**：嵌套的 `Pawn_IdeoTracker` 实例会在顶层 Pawn 之前解析 `"__FACTIONIDEO"`，此时 Pawn Editor 的 `currentPawn` 为 null。原版随后会分配一个随机回退文化，并随机化认可度。本补丁会回退到当前正在加载的 Pawn。
 - **Thought 删除**：Thought 行的删除按钮没有绑定到该行所属的组。点击任意行都会读取共享的静态 `NeedsCardUtility.thoughtGroup` 列表，而该列表在 `GetRows()` 之后只包含最后一个组。加载后，它还可能包含旧的 `Thought_Memory` 对象，从而产生 `Tried to remove memory thought ... but it's not here` 错误。现在每一行都会删除自己捕获的组。
 - **加载后编辑器表格缓存过期**：`UITable` 只在目标的 `GetHashCode()` 发生变化时才会失效，但 Pawn Editor 会原地覆盖选中的 Pawn。本补丁会在文件加载后清除 Pawn Editor 的表格缓存，因此无需切换 Pawn，Thoughts 和其他标签页内容也会刷新。
-- **动物和机械体的年龄显示**：物和机械体的 Bio 页把年龄输入框显示的文字保存在标签页实例的 `ageBiologicalBuffer` 中，而这个实例在整个会话期间会被复用。切换 Pawn 时，数值虽然已经从新 Pawn 重新读取，但 `Widgets.TextFieldNumeric` 仍会优先显示非空的缓冲区，也就是上一个 Pawn 的年龄；只有 </> 按钮和 `SetAge` 会清空它，所以年龄要修改后才会变。本补丁会在该页为另一个 Pawn 绘制时清空旧缓冲区（同一个 Pawn 连续编辑时不清理，以免打断输入），并在加载文件后也重置一次。
+- **动物和机械体的年龄显示**：动物和机械体的 Bio 页把年龄输入框显示的文字保存在标签页实例的 `ageBiologicalBuffer` 中，而这个实例在整个会话期间会被复用。切换 Pawn 时，数值虽然已经从新 Pawn 重新读取，但 `Widgets.TextFieldNumeric` 仍会优先显示非空的缓冲区，也就是上一个 Pawn 的年龄；只有 </> 按钮和 `SetAge` 会清空它，所以年龄要修改后才会变。本补丁会在该页为另一个 Pawn 绘制时清空旧缓冲区（同一个 Pawn 连续编辑时不清理，以免打断输入），并在加载文件后也重置一次。
 - **动物和机械体的年龄下限**：负数年龄会被改回 0，并提示年龄不能为负，避免之后出现 `Tried to calculate period for negative ticks` 报错。
 - **偏爱颜色保存**：Pawn Editor 的偏爱颜色回调把选中的颜色写入共享的 `ColorDef.color`，而不是改变 `pawn.story.favoriteColor` 所引用的 `ColorDef`。由于 `Pawn_StoryTracker` 只保存所引用 def 的名称，该编辑在重载/重启后会消失，并在本次会话剩余时间内影响其他使用该 def 的 Pawn。本补丁将匹配的 `ColorDef` 赋给 `pawn.story.favoriteColor`，而不修改共享 def；匹配通过游戏的 `IndistinguishableFrom` 比较进行（颜色冲突时优先 `Misc`/`Ideo`）。没有已加载 `ColorDef` 的自定义颜色会被拒绝并给出简短消息，从而保留之前的颜色。
 
