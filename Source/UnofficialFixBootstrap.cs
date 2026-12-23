@@ -30,7 +30,7 @@ namespace PawnEditorUnofficialFix
             }
             catch (Exception ex)
             {
-                Log.Error("[Pawn Editor Unofficial Fix] Failed to install reference-save patch. " +
+                Log.Error("[Pawn Editor Unofficial Fix] Failed to install the core patches. " +
                           "No save or load should be attempted until this is fixed.\n" + ex);
             }
         }
@@ -98,6 +98,32 @@ namespace PawnEditorUnofficialFix
                           "The other fixes are still active, but favorite-color edits will still be lost on reload.\n" + ex);
             }
 
+            bool animalMechAgeFixInstalled = false;
+            try
+            {
+                InstallAnimalMechAgeBufferPatch(harmony);
+                animalMechAgeFixInstalled = true;
+            }
+            catch (Exception ex)
+            {
+                Log.Error("[Pawn Editor Unofficial Fix] Could not install the Animal/Mech Age buffer reset. " +
+                          "The other fixes are still active, but the Age field will keep showing the previous " +
+                          "Pawn's value after switching Pawns until it is edited.\n" + ex);
+            }
+
+            bool animalMechAgeLimitFixInstalled = false;
+            try
+            {
+                InstallAnimalMechAgeLimitPatch(harmony);
+                animalMechAgeLimitFixInstalled = true;
+            }
+            catch (Exception ex)
+            {
+                Log.Error("[Pawn Editor Unofficial Fix] Could not install the Animal/Mech negative age limit. " +
+                          "The other fixes are still active, but negative ages can still be set and cause " +
+                          "'Tried to calculate period for negative ticks' errors.\n" + ex);
+            }
+
             installed = true;
 
             Log.Message("[Pawn Editor Unofficial Fix] Installed open-generic prefix on " +
@@ -108,6 +134,12 @@ namespace PawnEditorUnofficialFix
                         (favoriteColorFixInstalled
                             ? "Also installed the FavoriteColor save fix."
                             : "WARNING: the FavoriteColor save fix was NOT installed (see error above).") +
+                        (animalMechAgeFixInstalled
+                            ? " Also installed the Animal/Mech Age display fix."
+                            : " WARNING: the Animal/Mech Age display fix was NOT installed (see error above).") +
+                        (animalMechAgeLimitFixInstalled
+                            ? " Also installed the Animal/Mech negative age limit."
+                            : " WARNING: the Animal/Mech negative age limit was NOT installed (see error above).") +
                         " Pawn Editor assembly: " + typeof(SaveLoadUtility).Assembly.GetName().Version +
                         ", Harmony: " + typeof(Harmony).Assembly.GetName().Version);
         }

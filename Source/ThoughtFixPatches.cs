@@ -151,6 +151,9 @@ namespace PawnEditorUnofficialFix
                 if (!(currentlyWorkingField.GetValue(null) is bool working) || !working) return;
                 TabWorker<Pawn>.Notify_OpenedDialog();
                 TabWorker_Gear.ClearCaches();
+                // A load also changes the selected Pawn in place, so the Animal/Mech tab's numeric
+                // buffer from before the load is stale even though the Pawn reference is unchanged.
+                ClearAnimalMechAgeBuffers();
             }
             catch (Exception ex)
             {
