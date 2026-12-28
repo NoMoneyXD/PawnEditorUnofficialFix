@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.0
+
+- Added the No Faction category restriction: choosing No Faction now forces the Humanlike category, and the Animals and Mechs entries in the left category dropdown are disabled while No Faction is active.
+- Fixed a NullReferenceException in `Precept_RoleSingle.Notify_MemberChangedFaction` when changing the faction of a factionless pawn that holds an Ideology role.
+
 ## 1.4.0
 
 - Added the Animal/Mech Age display fix: The buffer is now reset when the tab is drawn for a different pawn, while partial input for the same pawn is preserved. Loading a Pawn Editor file also resets the buffer.

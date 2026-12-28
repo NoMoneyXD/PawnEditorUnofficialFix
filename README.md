@@ -10,7 +10,7 @@ An unofficial Harmony bug-fix patch for [Pawn Editor](https://steamcommunity.com
 
 ## About
 
-This mod fixed various bugs of Pawn Editor. Now you can keep saved pawn attributes and favorite color, edit pawn thoughts, see the right age when switching pawns on the Animal/Mech tab, and auto refresh the editor after loading a pawn.
+This mod fixed various bugs of Pawn Editor. Now you can keep saved pawn attributes and favorite color, edit pawn thoughts, see the right age when switching pawns on the Animal/Mech tab, keeps No Faction on the Humanlike category page, and auto refresh the editor after loading a pawn.
 
 But notice that the favorite color should be one of the preset colors. If you choose a color match none of presets, this mod will remind you that you can't save.
 
@@ -22,6 +22,8 @@ But notice that the favorite color should be one of the preset colors. If you ch
 - **Stale editor tables after loading**: `UITable` only invalidates when the target's `GetHashCode()` changes, but pawn Editor overwrites the selected pawn in place. The patch clears Pawn Editor's table caches after a file load, so Thoughts and other tab contents refresh without switching pawns.
 - **Animal/Mech Age display**: the Animal and Mech Bio tab keeps the text shown in its Age field in a numeric input buffer on the tab worker. That worker is reused for the whole session. On switching pawns the value is re-read from the new pawn, but `Widgets.TextFieldNumeric` keeps displaying the non-null buffer holding the previous pawn's age; only the </> buttons and `SetAge` clear it. The patch clears the Animal/Mech buffer when the tab is drawn for a different pawn (without discarding partial input while editing the same pawn), and also resets it after a file load.
 - **Animal/Mech non-negative age**: negative ages are set back to 0 with a notification, avoiding the later `Tried to calculate period for negative ticks` error.
+- **No Faction category**: Pawn Editor only finds factionless pawns through `PawnEditor_PawnsFinder.GetHumanPawnsWithoutFaction()` and never filters that list by category, but `CheckChangeTabGroup` still chooses the Animal/Mech tab group from `selectedCategory`. Selecting Animals or Mechs after choosing No Faction therefore showed a no-faction Human through the Animal/Mech Bio page (age, gender, training, bonding) and used the Animal/Mech save folder. The patch keeps No Faction on the Humans category, disables the Animals and Mechs entries in the left category dropdown while No Faction is active, and leaves the faction overview when No Faction is chosen.
+- **Ideology role faction change**: Pawn Editor lets a factionless pawn hold an Ideology role. Changing that pawn's faction then calls `Precept_RoleSingle.Notify_MemberChangedFaction`, whose vanilla code evaluates `oldFaction.IsPlayer`; with no old faction this throws `NullReferenceException` inside `Pawn.SetFaction`. Pawn Editor's faction-change handler aborts before it stores the new `selectedFaction` and refreshes, so the pawn changes faction while the page stays on No Faction until the player selects the faction again. The patch skips that notification when the old faction is null (the base notification is empty and the unassign branch only applies to the player faction), letting `SetFaction` finish and the editor switch to the new faction.
 - **Favorite color persistence**: Pawn Editor's favorite-color callback wrote the picked color into the shared `ColorDef.color` instead of changing which `ColorDef` `pawn.story.favoriteColor` references. Since `Pawn_StoryTracker` saves only the referenced def name, the edit vanished after reload/restart and altered other pawns using that def for the rest of the session. The patch assigns the matching `ColorDef` to `pawn.story.favoriteColor` without editing the shared def, matching via the game's `IndistinguishableFrom` comparison (preferring `Misc`/`Ideo` when colors collide). Custom colors with no loaded `ColorDef` are rejected with a short message, keeping the previous color.
 
 ## Requirements and load order
@@ -41,7 +43,7 @@ Extract the `PawnEditorUnofficialFix` folder from the archive into `RimWorld/Mod
 - Existing Pawn Editor 1.6 inline XML files remain compatible.
 - Pawn files saved while the 1.7 reference bug was active contain only LoadIDs and lack the referenced object data. Those Pawns must be saved again after applying this patch.
 - A favorite color edited with an older Pawn Editor or an earlier version of this patch was never written as a new color: the saved file still names the old color definition. After updating to 1.3.0, pick the wanted color once more and save the Pawn again.
-- Log prefix: `[Pawn Editor Unofficial Fix]`. At startup the patch logs whether the FavoriteColor and Animal/Mech Age fixes were installed.
+- Log prefix: `[Pawn Editor Unofficial Fix]`. At startup the patch logs whether each optional fix (FavoriteColor, Animal/Mech Age, No Faction category, Ideology role faction change) was installed.
 
 ## Build
 

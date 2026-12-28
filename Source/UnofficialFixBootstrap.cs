@@ -124,6 +124,32 @@ namespace PawnEditorUnofficialFix
                           "'Tried to calculate period for negative ticks' errors.\n" + ex);
             }
 
+            bool noFactionCategoryFixInstalled = false;
+            try
+            {
+                InstallNoFactionCategoryFix(harmony);
+                noFactionCategoryFixInstalled = true;
+            }
+            catch (Exception ex)
+            {
+                Log.Error("[Pawn Editor Unofficial Fix] Could not install the No Faction category restriction. " +
+                          "The other fixes are still active, but choosing No Faction and then Animals or Mechs " +
+                          "can still show a Human pawn with the Animal/Mech tabs.\n" + ex);
+            }
+
+            bool preceptRoleFixInstalled = false;
+            try
+            {
+                InstallPreceptRoleNullOldFactionFix(harmony);
+                preceptRoleFixInstalled = true;
+            }
+            catch (Exception ex)
+            {
+                Log.Error("[Pawn Editor Unofficial Fix] Could not install the Ideology role faction-change fix. " +
+                          "The other fixes are still active, but changing the faction of a factionless pawn " +
+                          "that holds an Ideology role can still throw NullReferenceException.\n" + ex);
+            }
+
             installed = true;
 
             Log.Message("[Pawn Editor Unofficial Fix] Installed open-generic prefix on " +
@@ -140,6 +166,12 @@ namespace PawnEditorUnofficialFix
                         (animalMechAgeLimitFixInstalled
                             ? " Also installed the Animal/Mech negative age limit."
                             : " WARNING: the Animal/Mech negative age limit was NOT installed (see error above).") +
+                        (noFactionCategoryFixInstalled
+                            ? " Also installed the No Faction category restriction."
+                            : " WARNING: the No Faction category restriction was NOT installed (see error above).") +
+                        (preceptRoleFixInstalled
+                            ? " Also installed the Ideology role faction-change null guard."
+                            : " WARNING: the Ideology role faction-change null guard was NOT installed (see error above).") +
                         " Pawn Editor assembly: " + typeof(SaveLoadUtility).Assembly.GetName().Version +
                         ", Harmony: " + typeof(Harmony).Assembly.GetName().Version);
         }

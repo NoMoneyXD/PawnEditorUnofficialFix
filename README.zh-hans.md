@@ -10,7 +10,7 @@
 
 ## 简介
 
-本补丁修复了 Pawn Editor 原本的各种 Bug。现在你可以正常保存 Pawn 的属性和偏爱颜色、修改 Pawn 的想法、在动物和机械体页面切换 Pawn 时看到正确的年龄，以及加载 Pawn 后刷新编辑器页面。
+本补丁修复了 Pawn Editor 原本的各种 Bug。现在你可以正常保存 Pawn 的属性和偏爱颜色、修改 Pawn 的想法、在动物和机械体页面切换 Pawn 时看到正确的年龄、让无派系 Pawn 保持在 Humanlike 分类页面，以及加载 Pawn 后刷新编辑器页面。
 
 需要注意的是，偏爱颜色必须是预设颜色。如果你调出来了非预设颜色，补丁会提醒你保存不了。
 
@@ -22,6 +22,8 @@
 - **加载后编辑器表格缓存过期**：`UITable` 只在目标的 `GetHashCode()` 发生变化时才会失效，但 Pawn Editor 会原地覆盖选中的 Pawn。本补丁会在文件加载后清除 Pawn Editor 的表格缓存，因此无需切换 Pawn，Thoughts 和其他标签页内容也会刷新。
 - **动物和机械体的年龄显示**：动物和机械体的 Bio 页把年龄输入框显示的文字保存在标签页实例的 `ageBiologicalBuffer` 中，而这个实例在整个会话期间会被复用。切换 Pawn 时，数值虽然已经从新 Pawn 重新读取，但 `Widgets.TextFieldNumeric` 仍会优先显示非空的缓冲区，也就是上一个 Pawn 的年龄；只有 </> 按钮和 `SetAge` 会清空它，所以年龄要修改后才会变。本补丁会在该页为另一个 Pawn 绘制时清空旧缓冲区（同一个 Pawn 连续编辑时不清理，以免打断输入），并在加载文件后也重置一次。
 - **动物和机械体的年龄下限**：负数年龄会被改回 0，并提示年龄不能为负，避免之后出现 `Tried to calculate period for negative ticks` 报错。
+- **无派系分类**：Pawn Editor 的无派系列表只通过 `PawnEditor_PawnsFinder.GetHumanPawnsWithoutFaction()` 获取无派系 Pawn，且从不按分类过滤该列表，但 `CheckChangeTabGroup` 仍按 `selectedCategory` 选择 Animal/Mech 页签组。因此在选择 No Faction 后再切到 Animals 或 Mechs，会用动物和机械体的 Bio 页（年龄、性别、训练、羁绊）显示和编辑一个无派系 Human，保存和读取也会落到 Animal/Mech 的文件夹。本补丁在无派系时强制使用 Humans 分类、在左侧分类下拉框中禁用 Animals 与 Mechs 选项，并在选择 No Faction 时退出派系概览。
+- **Ideology 职位与派系切换**：Pawn Editor 允许无派系 Pawn 持有 Ideology 职位（Role）。此类 Pawn 修改派系时，`Pawn.SetFaction` 会调用 `Precept_RoleSingle.Notify_MemberChangedFaction`，而原版代码直接访问 `oldFaction.IsPlayer`；旧派系为 null 时会抛出 `NullReferenceException`。异常会让 Pawn Editor 的派系切换回调在保存新派系和刷新页面之前中断，因此 Pawn 的派系虽然已经改变，编辑器却仍停在 No Faction，必须再选一次派系才会切换。本补丁在旧派系为 null 时跳过该通知（基类通知为空，解除职位的分支只适用于玩家派系），让 `SetFaction` 正常完成，编辑器也能切换到新派系。
 - **偏爱颜色保存**：Pawn Editor 的偏爱颜色回调把选中的颜色写入共享的 `ColorDef.color`，而不是改变 `pawn.story.favoriteColor` 所引用的 `ColorDef`。由于 `Pawn_StoryTracker` 只保存所引用 def 的名称，该编辑在重载/重启后会消失，并在本次会话剩余时间内影响其他使用该 def 的 Pawn。本补丁将匹配的 `ColorDef` 赋给 `pawn.story.favoriteColor`，而不修改共享 def；匹配通过游戏的 `IndistinguishableFrom` 比较进行（颜色冲突时优先 `Misc`/`Ideo`）。没有已加载 `ColorDef` 的自定义颜色会被拒绝并给出简短消息，从而保留之前的颜色。
 
 ## 依赖与加载顺序
@@ -41,7 +43,7 @@
 - 现有的 Pawn Editor 1.6 内联 XML 文件仍然兼容。
 - 在 1.7 引用 bug 生效期间保存的 Pawn 文件只包含 LoadID，缺少被引用对象的数据。应用本补丁后，这些 Pawn 必须重新保存。
 - 用旧版 Pawn Editor 或旧版补丁改过的“偏爱颜色”从未以新颜色写入存档，文件里仍是原来那个颜色定义的名字。更新到 1.3.0 后，请重新选择一次想要的颜色并再次保存该 Pawn。
-- 日志前缀：`[Pawn Editor Unofficial Fix]`。启动时补丁会记录 FavoriteColor 和 Animal/Mech Age 修复是否安装成功。
+- 日志前缀：`[Pawn Editor Unofficial Fix]`。启动时补丁会记录各项修复（FavoriteColor、Animal/Mech Age、No Faction 分类限制、Ideology 职位与派系切换）是否安装成功。
 
 ## 构建
 
