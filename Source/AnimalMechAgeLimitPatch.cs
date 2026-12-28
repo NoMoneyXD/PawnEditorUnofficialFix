@@ -9,7 +9,6 @@ namespace PawnEditorUnofficialFix
     public static partial class UnofficialFixPatches
     {
         private const string AgeCannotBeNegativeMessageKey = "PawnEditorUnofficialFix.AgeCannotBeNegative";
-        private const string AgeCannotBeNegativeEnglishMessage = "Age cannot be negative. It has been set back to 0.";
 
         /// <summary>
         /// TabWorker_Bio_AnimalMech.DrawTabContents calls the private SetAge(pawn, age) helper for the
@@ -45,7 +44,7 @@ namespace PawnEditorUnofficialFix
                 if (__1 >= 0f) return;
 
                 __1 = 0f;
-                Messages.Message(LocalizedAgeCannotBeNegativeMessage(), MessageTypeDefOf.RejectInput, false);
+                Messages.Message(AgeCannotBeNegativeMessageKey.Translate(), MessageTypeDefOf.RejectInput, false);
             }
             catch (Exception ex)
             {
@@ -54,10 +53,5 @@ namespace PawnEditorUnofficialFix
             }
         }
 
-        private static string LocalizedAgeCannotBeNegativeMessage()
-        {
-            string text = AgeCannotBeNegativeMessageKey.Translate();
-            return text == AgeCannotBeNegativeMessageKey ? AgeCannotBeNegativeEnglishMessage : text;
-        }
     }
 }

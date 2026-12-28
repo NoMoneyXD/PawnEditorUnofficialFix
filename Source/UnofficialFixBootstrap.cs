@@ -150,6 +150,20 @@ namespace PawnEditorUnofficialFix
                           "that holds an Ideology role can still throw NullReferenceException.\n" + ex);
             }
 
+            bool roleAssignmentGuardFixInstalled = false;
+            try
+            {
+                InstallRoleAssignmentGuardPatch(harmony);
+                roleAssignmentGuardFixInstalled = true;
+            }
+            catch (Exception ex)
+            {
+                Log.Error("[Pawn Editor Unofficial Fix] Could not install the Ideology role assignment guard. " +
+                          "The other fixes are still active, but assigning a role to a pawn that vanilla " +
+                          "rejects (no faction, dead/destroyed, etc.) can still log " +
+                          "'Invalid pawn assigned to ... role'.\n" + ex);
+            }
+
             installed = true;
 
             Log.Message("[Pawn Editor Unofficial Fix] Installed open-generic prefix on " +
@@ -172,6 +186,9 @@ namespace PawnEditorUnofficialFix
                         (preceptRoleFixInstalled
                             ? " Also installed the Ideology role faction-change null guard."
                             : " WARNING: the Ideology role faction-change null guard was NOT installed (see error above).") +
+                        (roleAssignmentGuardFixInstalled
+                            ? " Also installed the Ideology role assignment guard."
+                            : " WARNING: the Ideology role assignment guard was NOT installed (see error above).") +
                         " Pawn Editor assembly: " + typeof(SaveLoadUtility).Assembly.GetName().Version +
                         ", Harmony: " + typeof(Harmony).Assembly.GetName().Version);
         }

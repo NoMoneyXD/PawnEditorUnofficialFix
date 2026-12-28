@@ -2,4 +2,9 @@
 <LanguageData>
     <PawnEditorUnofficialFix.FavoriteColorMustBePreset>Favorite color can only be saved as one of the game's preset colors. Please pick one from the color palette instead of using the sliders.</PawnEditorUnofficialFix.FavoriteColorMustBePreset>
     <PawnEditorUnofficialFix.AgeCannotBeNegative>Age cannot be negative. It has been set back to 0.</PawnEditorUnofficialFix.AgeCannotBeNegative>
+    <PawnEditorUnofficialFix.RoleRequiresFaction>Vanilla requires a pawn to have a faction before it can hold an Ideology role. Choose a faction for this pawn first.</PawnEditorUnofficialFix.RoleRequiresFaction>
+    <PawnEditorUnofficialFix.RoleRequiresFreeColonist>Vanilla allows Ideology roles only for free, non-slave colonists of the player faction.</PawnEditorUnofficialFix.RoleRequiresFreeColonist>
+    <PawnEditorUnofficialFix.RoleRequiresLiving>Vanilla does not allow dead or destroyed pawns to hold an Ideology role.</PawnEditorUnofficialFix.RoleRequiresLiving>
+    <PawnEditorUnofficialFix.RoleRequirementsNotMet>This pawn does not meet this Ideology role's requirements.</PawnEditorUnofficialFix.RoleRequirementsNotMet>
+    <PawnEditorUnofficialFix.RoleNotAllowed>Vanilla rules do not allow this pawn to hold this Ideology role.</PawnEditorUnofficialFix.RoleNotAllowed>
 </LanguageData>

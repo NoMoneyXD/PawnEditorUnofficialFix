@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.5.2
+
+- Extended the Ideology role guard to every condition checked by vanilla `Precept_Role.ValidatePawn`. Assigning a role to a dead/destroyed pawn, a player-faction pawn that is not a free non-slave colonist, or a pawn that does not meet the role's requirements now shows an explanation and is skipped instead of logging `Invalid pawn assigned to ... role`.
+- Removed the English fallback message constants and helper methods from the role, Animal/Mech age-limit, and favorite-color patches. Messages now come only from the mod's keyed translation files, so update the whole mod folder rather than replacing only the DLL.
+
+## 1.5.1
+
+- Fixed `Invalid pawn assigned to ... role` when choosing an Ideology role for a pawn with No Faction. Pawn Editor still shows the Role menu, but clicking a role now explains that vanilla requires a faction and leaves the pawn unchanged.
+
 ## 1.5.0
 
 - Added the No Faction category restriction: choosing No Faction now forces the Humanlike category, and the Animals and Mechs entries in the left category dropdown are disabled while No Faction is active.

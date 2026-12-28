@@ -11,8 +11,6 @@ namespace PawnEditorUnofficialFix
     public static partial class UnofficialFixPatches
     {
         private const string FavoriteColorMessageKey = "PawnEditorUnofficialFix.FavoriteColorMustBePreset";
-        private const string FavoriteColorEnglishMessage =
-            "Favorite color has to be one of the game's preset colors. Pick a color from the palette.";
 
         private static FieldInfo favoriteColorPawnField;
 
@@ -102,7 +100,7 @@ namespace PawnEditorUnofficialFix
                 ColorDef colorDef = FindFavoriteColorDef(__0, DefDatabase<ColorDef>.AllDefsListForReading);
                 if (colorDef == null)
                 {
-                    Messages.Message(LocalizedFavoriteColorMessage(), MessageTypeDefOf.RejectInput, false);
+                    Messages.Message(FavoriteColorMessageKey.Translate(), MessageTypeDefOf.RejectInput, false);
                     Log.WarningOnce("[Pawn Editor Unofficial Fix] Favorite color was not changed because no loaded ColorDef " +
                                     "has RGBA(" + __0.r.ToString("0.###") + ", " + __0.g.ToString("0.###") + ", " +
                                     __0.b.ToString("0.###") + ", " + __0.a.ToString("0.###") +
@@ -141,10 +139,5 @@ namespace PawnEditorUnofficialFix
             return other;
         }
 
-        private static string LocalizedFavoriteColorMessage()
-        {
-            string text = FavoriteColorMessageKey.Translate();
-            return text == FavoriteColorMessageKey ? FavoriteColorEnglishMessage : text;
-        }
     }
 }
