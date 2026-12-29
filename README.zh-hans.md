@@ -32,7 +32,7 @@
 - **Ideology 职位与派系切换**：如果无派系 Pawn 已经持有 Ideology 职位（例如来自旧版本修复生效期间保存的文件），修改该 Pawn 的派系时，`Pawn.SetFaction` 会调用 `Precept_RoleSingle.Notify_MemberChangedFaction`，而原版代码直接访问 `oldFaction.IsPlayer`；旧派系为 null 时会抛出 `NullReferenceException`。异常会让 Pawn Editor 的派系切换回调在保存新派系和刷新页面之前中断，因此 Pawn 的派系虽然已经改变，编辑器却仍停在 No Faction，必须再选一次派系才会切换。本补丁在旧派系为 null 时跳过该通知（基类通知为空，解除职位的分支只适用于玩家派系），让 `SetFaction` 正常完成，编辑器也能切换到新派系。
 - **无效的 Ideology 职位分配**：Pawn Editor 直接列出 `Ideo.cachedPossibleRoles` 中的全部职位，不检查 `Precept_Role.ValidatePawn`。因此给原版规则拒绝的 Pawn 选择职位时，`Precept_RoleSingle.Assign` 会记录 `Invalid pawn assigned to ... role`，却仍然写入职位；随后同一项校验又会在 `RecacheActivity` 或加载时把职位移除。本补丁包装 Pawn Editor 职位菜单项的动作，并直接复用原版 `Precept_Role.ValidatePawn`：校验不通过时，点击职位会显示原因并跳过本次分配。覆盖的情况包括无派系、死亡或已销毁、玩家派系中不是自由非奴隶殖民者，以及不满足职位要求的 Pawn。职位菜单和 `None` 选项仍然可用，符合原版规则的 Pawn 不受影响。
 - **偏爱颜色保存**：Pawn Editor 的偏爱颜色回调把选中的颜色写入共享的 `ColorDef.color`，而不是改变 `pawn.story.favoriteColor` 所引用的 `ColorDef`。由于 `Pawn_StoryTracker` 只保存所引用 def 的名称，该编辑在重载/重启后会消失，并在本次会话剩余时间内影响其他使用该 def 的 Pawn。本补丁将匹配的 `ColorDef` 赋给 `pawn.story.favoriteColor`，而不修改共享 def；匹配通过游戏的 `IndistinguishableFrom` 比较进行（颜色冲突时优先 `Misc`/`Ideo`）。没有已加载 `ColorDef` 的自定义颜色会被拒绝并给出简短消息，从而保留之前的颜色。
-- **编辑器已打开时的 DevButton**：Pawn Editor 在调试工具栏中的按钮每次点击都会新建一个编辑器。编辑器启用了点击外部关闭，所以在编辑器已打开时按下按钮会先关闭编辑器，松开时按钮又把它重新打开。本补丁会抑制同一次工具栏点击引起的重新打开，因此此时点击该按钮只会关闭编辑器，再次点击才会打开。
+- **编辑器已打开时的 DevButton**：Pawn Editor 在调试工具栏中的按钮每次点击都会新建一个编辑器。编辑器启用了点击外部关闭，所以在编辑器已打开时按下按钮会先关闭编辑器，松开时按钮又把它重新打开。本补丁会抑制同一次工具栏点击引起的重新打开，游戏内编辑器和开局角色编辑器都适用，因此此时点击该按钮只会关闭编辑器，再次点击才会打开。
 
 ## 依赖与加载顺序
 

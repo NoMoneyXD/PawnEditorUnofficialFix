@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.3
+
+- Fixed the DevButton when an editor is already open (1.6.1 and 1.6.2 did not work). The injected button runs after `GUI.Button` consumed the release, so the event type there is `Used` rather than `MouseUp`, and the earlier mouse-press counter stopped running while the dialog was open.
+
 ## 1.6.1
 
 - Fixed Pawn Editor's editor button in the debug toolbar when the editor is already open. The dialog closes on click-outside, so the mouse press closed the editor and the button then opened a new one on release (the editor appeared to close and reopen).
