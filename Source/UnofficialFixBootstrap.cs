@@ -85,6 +85,7 @@ namespace PawnEditorUnofficialFix
             harmony.Patch(look, prefix: new HarmonyMethod(prefix));
             harmony.Patch(loadReferenceData, prefix: new HarmonyMethod(loadReferenceDataPrefix));
             InstallThoughtPatches(harmony);
+            InstallTableCachePatches(harmony);
 
             bool favoriteColorFixInstalled = false;
             try
@@ -164,13 +165,82 @@ namespace PawnEditorUnofficialFix
                           "'Invalid pawn assigned to ... role'.\n" + ex);
             }
 
+            bool equipmentLootDeleteFixInstalled = false;
+            try
+            {
+                InstallEquipmentLootDeletePatch(harmony);
+                equipmentLootDeleteFixInstalled = true;
+            }
+            catch (Exception ex)
+            {
+                Log.Error("[Pawn Editor Unofficial Fix] Could not install the Equipment/Loot row delete fix. " +
+                          "The other fixes are still active, but deleting an item from the in-game Items tab " +
+                          "can leave the destroyed row in the list and keep logging item-lookup errors.\n" + ex);
+            }
+
+            bool discardGuardFixInstalled = false;
+            try
+            {
+                InstallDiscardGuardPatches(harmony);
+                discardGuardFixInstalled = true;
+            }
+            catch (Exception ex)
+            {
+                Log.Error("[Pawn Editor Unofficial Fix] Could not install the already-discarded guard. " +
+                          "The other fixes are still active, but Pawn Editor's Destroy+Discard delete buttons " +
+                          "can keep logging 'Tried to discard ... whose state is -3'.\n" + ex);
+            }
+
+            bool pawnDeletionFixInstalled = false;
+            try
+            {
+                InstallPawnDeletionPreparationPatches(harmony);
+                pawnDeletionFixInstalled = true;
+            }
+            catch (Exception ex)
+            {
+                Log.Error("[Pawn Editor Unofficial Fix] Could not install the pawn deletion fixes. " +
+                          "The other fixes are still active, but deleting a Pawn can log 'Tried to discard ... " +
+                          "whose state is 0/-1', leave the row in the editor, or leave the Faction Animal/Mech " +
+                          "page stale.\n" + ex);
+            }
+
+            bool relationsCleanupFixInstalled = false;
+            try
+            {
+                InstallRelationsCleanupPatch(harmony);
+                relationsCleanupFixInstalled = true;
+            }
+            catch (Exception ex)
+            {
+                Log.Error("[Pawn Editor Unofficial Fix] Could not install the null-tolerant relations cleanup. " +
+                          "The other fixes are still active, but deleting a Pawn with one-sided or missing " +
+                          "relations (common after a Colony load) can still throw NullReferenceException " +
+                          "from ClearAllRelations.\n" + ex);
+            }
+
+            bool copyPasteFixInstalled = false;
+            try
+            {
+                InstallCopyPastePatch(harmony);
+                copyPasteFixInstalled = true;
+            }
+            catch (Exception ex)
+            {
+                Log.Error("[Pawn Editor Unofficial Fix] Could not install the Copy/Paste fix. " +
+                          "The other fixes are still active, but pasted possessions are still skipped and " +
+                          "the Animal/Mech animals table is still not refreshed after Paste.\n" + ex);
+            }
+
             installed = true;
 
             Log.Message("[Pawn Editor Unofficial Fix] Installed open-generic prefix on " +
                         "Scribe_References.Look<T>(ref T, string, bool); " +
                         "Pawn Editor reference interning now applies to every T : ILoadReferenceable. " +
                         "Also patched Pawn Editor's __FACTIONIDEO/__CURRENTPAWN fallback during load. " +
-                        "Also installed Thought row deletion and post-load table-cache refresh fixes. " +
+                        "Also installed the Thought row deletion fix. " +
+                        "Also installed the table-cache refresh fixes (Gear, Equipment/Loot, Animal/Mech and " +
+                        "Settlements tabs on editor open, and a full editor refresh after loading a file). " +
                         (favoriteColorFixInstalled
                             ? "Also installed the FavoriteColor save fix."
                             : "WARNING: the FavoriteColor save fix was NOT installed (see error above).") +
@@ -189,6 +259,21 @@ namespace PawnEditorUnofficialFix
                         (roleAssignmentGuardFixInstalled
                             ? " Also installed the Ideology role assignment guard."
                             : " WARNING: the Ideology role assignment guard was NOT installed (see error above).") +
+                        (equipmentLootDeleteFixInstalled
+                            ? " Also installed the Equipment/Loot row delete fix."
+                            : " WARNING: the Equipment/Loot row delete fix was NOT installed (see error above).") +
+                        (discardGuardFixInstalled
+                            ? " Also installed the already-discarded no-op guard."
+                            : " WARNING: the already-discarded no-op guard was NOT installed (see error above).") +
+                        (pawnDeletionFixInstalled
+                            ? " Also installed the pawn deletion preparation and refresh fixes."
+                            : " WARNING: the pawn deletion preparation and refresh fixes were NOT installed (see error above).") +
+                        (relationsCleanupFixInstalled
+                            ? " Also installed the null-tolerant relations cleanup."
+                            : " WARNING: the null-tolerant relations cleanup was NOT installed (see error above).") +
+                        (copyPasteFixInstalled
+                            ? " Also installed the Copy/Paste fix."
+                            : " WARNING: the Copy/Paste fix was NOT installed (see error above).") +
                         " Pawn Editor assembly: " + typeof(SaveLoadUtility).Assembly.GetName().Version +
                         ", Harmony: " + typeof(Harmony).Assembly.GetName().Version);
         }

@@ -19,15 +19,7 @@ namespace PawnEditorUnofficialFix
             if (getRows == null || repairRows == null)
                 throw new MissingMethodException(typeof(TabWorker_Needs).FullName, "GetRows/RepairThoughtRows");
 
-            MethodInfo finalizeLoading = AccessTools.Method(typeof(ScribeLoader), nameof(ScribeLoader.FinalizeLoading));
-            MethodInfo clearAfterLoad = typeof(UnofficialFixPatches)
-                .GetMethod(nameof(ClearTableCachesAfterLoad), BindingFlags.NonPublic | BindingFlags.Static);
-            if (finalizeLoading == null || clearAfterLoad == null)
-                throw new MissingMethodException(typeof(ScribeLoader).FullName,
-                    "FinalizeLoading/ClearTableCachesAfterLoad");
-
             harmony.Patch(getRows, postfix: new HarmonyMethod(repairRows));
-            harmony.Patch(finalizeLoading, postfix: new HarmonyMethod(clearAfterLoad));
         }
 
         /// <summary>
@@ -137,29 +129,5 @@ namespace PawnEditorUnofficialFix
             }
         }
 
-        /// <summary>
-        /// LoadItem() overwrites the selected Pawn in place. UITable only invalidates when the
-        /// target's GetHashCode changes, which it does not for the same Pawn instance. Clear all
-        /// initialized PawnEditor tables after Pawn Editor finishes loading a file, so Thoughts
-        /// (and other tab contents) reflect the loaded state on the next frame without switching
-        /// Pawns first.
-        /// </summary>
-        private static void ClearTableCachesAfterLoad()
-        {
-            try
-            {
-                if (!(currentlyWorkingField.GetValue(null) is bool working) || !working) return;
-                TabWorker<Pawn>.Notify_OpenedDialog();
-                TabWorker_Gear.ClearCaches();
-                // A load also changes the selected Pawn in place, so the Animal/Mech tab's numeric
-                // buffer from before the load is stale even though the Pawn reference is unchanged.
-                ClearAnimalMechAgeBuffers();
-            }
-            catch (Exception ex)
-            {
-                Log.ErrorOnce("[Pawn Editor Unofficial Fix] Failed to clear Pawn Editor table caches after load: " + ex,
-                    0x54480004);
-            }
-        }
     }
 }
