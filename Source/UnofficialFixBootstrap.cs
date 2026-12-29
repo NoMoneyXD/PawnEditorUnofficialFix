@@ -232,6 +232,20 @@ namespace PawnEditorUnofficialFix
                           "the Animal/Mech animals table is still not refreshed after Paste.\n" + ex);
             }
 
+            bool devButtonToggleFixInstalled = false;
+            try
+            {
+                InstallDevButtonTogglePatch(harmony);
+                devButtonToggleFixInstalled = true;
+            }
+            catch (Exception ex)
+            {
+                Log.Error("[Pawn Editor Unofficial Fix] Could not install the DevButton toggle fix. " +
+                          "The other fixes are still active, but clicking the Pawn Editor button in the " +
+                          "debug toolbar while the editor is open will still close and immediately reopen " +
+                          "the editor.\n" + ex);
+            }
+
             installed = true;
 
             Log.Message("[Pawn Editor Unofficial Fix] Installed open-generic prefix on " +
@@ -274,6 +288,9 @@ namespace PawnEditorUnofficialFix
                         (copyPasteFixInstalled
                             ? " Also installed the Copy/Paste fix."
                             : " WARNING: the Copy/Paste fix was NOT installed (see error above).") +
+                        (devButtonToggleFixInstalled
+                            ? " Also installed the DevButton toggle fix."
+                            : " WARNING: the DevButton toggle fix was NOT installed (see error above).") +
                         " Pawn Editor assembly: " + typeof(SaveLoadUtility).Assembly.GetName().Version +
                         ", Harmony: " + typeof(Harmony).Assembly.GetName().Version);
         }

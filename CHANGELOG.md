@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.1
+
+- Fixed Pawn Editor's editor button in the debug toolbar when the editor is already open. The dialog closes on click-outside, so the mouse press closed the editor and the button then opened a new one on release (the editor appeared to close and reopen).
+
 ## 1.6.0
 
 - Fixed the `Tried to discard ... whose state is -3.` warnings from Pawn Editor's Gear/Loot delete buttons. `Thing.Destroy()` already calls `Discard()` for items whose `ThingDef` has `DiscardOnDestroyed`, and Pawn Editor then called `Discard()` again. `Thing.Discard` and `Pawn.Discard` now treat an already-discarded target as a silent no-op.
