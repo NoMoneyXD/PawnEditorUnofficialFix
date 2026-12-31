@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.0
+
+- Favorite colors can now be any RGBA color, not only a loaded preset. When no loaded `ColorDef` matches the picked color, the patch creates a private runtime-only `ColorDef` whose defName encodes the RGBA value. The value is parsed with vanilla `ParseHelper.FromString<Color>` and still resolved back into a runtime-only `ColorDef` when loading. A prefix on `Scribe_Defs.Look<ColorDef>` rebuilds that def when `favoriteColorDef` is read, so custom favorite colors persist across Pawn Editor XML loads and normal colony save loads, while shared preset defs are never modified. The old "preset colors only" rejection and its message key were removed. Custom colors are not added to the game's color palette.
+- Added `PawnEditorUnofficialFix.csproj`: `dotnet build` now compiles the mod against RimWorld 1.7's `Assembly-CSharp.dll` and `UnityStubs.dll`, Harmony and Pawn Editor, and writes `Assemblies\PawnEditorUnofficialFix.dll` directly.
+
 ## 1.6.3
 
 - Fixed the DevButton when an editor is already open (1.6.1 and 1.6.2 did not work). The injected button runs after `GUI.Button` consumed the release, so the event type there is `Used` rather than `MouseUp`, and the earlier mouse-press counter stopped running while the dialog was open.

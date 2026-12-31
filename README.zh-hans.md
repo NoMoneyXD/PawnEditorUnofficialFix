@@ -12,8 +12,6 @@
 
 本补丁修复了 Pawn Editor 原本的各种 Bug。现在你可以正常保存 Pawn 的属性和偏爱颜色、修改 Pawn 的想法、在动物和机械体页面切换 Pawn 时看到正确的年龄、让无派系 Pawn 保持在 Humanlike 分类页面、阻止原版规则不允许的 Ideology 职位分配、在打开编辑器时刷新 Gear 和派系页面，以及加载 Pawn 或 Colony 后刷新编辑器页面。
 
-需要注意的是，偏爱颜色必须是预设颜色。如果你调出来了非预设颜色，补丁会提醒你保存不了。
-
 ## 修复内容
 
 - **Pawn 引用保存/加载**：Pawn Editor 的内联引用钩子只附加到 `Scribe_References.Look<ILoadReferenceable>()`，而 RimWorld 调用的是封闭实例化，例如 `Look<Faction>()`、`Look<Pawn>()` 和 `Look<Ideo>()`。在 RimWorld 1.7 的 Harmony 3 环境下，这些调用会绕过该钩子，因此派系、文化、政策、关系和社会想法会被保存为裸 LoadID，并在加载时变为 null 或随机对象。本补丁将 Pawn Editor 的现有逻辑附加到该开放泛型方法上，从而覆盖所有 `T : ILoadReferenceable`。
@@ -31,7 +29,7 @@
 - **无派系分类**：Pawn Editor 的无派系列表只通过 `PawnEditor_PawnsFinder.GetHumanPawnsWithoutFaction()` 获取无派系 Pawn，且从不按分类过滤该列表，但 `CheckChangeTabGroup` 仍按 `selectedCategory` 选择 Animal/Mech 页签组。因此在选择 No Faction 后再切到 Animals 或 Mechs，会用动物和机械体的 Bio 页（年龄、性别、训练、羁绊）显示和编辑一个无派系 Human，保存和读取也会落到 Animal/Mech 的文件夹。本补丁在无派系时强制使用 Humans 分类、在左侧分类下拉框中禁用 Animals 与 Mechs 选项，并在选择 No Faction 时退出派系概览。
 - **Ideology 职位与派系切换**：如果无派系 Pawn 已经持有 Ideology 职位（例如来自旧版本修复生效期间保存的文件），修改该 Pawn 的派系时，`Pawn.SetFaction` 会调用 `Precept_RoleSingle.Notify_MemberChangedFaction`，而原版代码直接访问 `oldFaction.IsPlayer`；旧派系为 null 时会抛出 `NullReferenceException`。异常会让 Pawn Editor 的派系切换回调在保存新派系和刷新页面之前中断，因此 Pawn 的派系虽然已经改变，编辑器却仍停在 No Faction，必须再选一次派系才会切换。本补丁在旧派系为 null 时跳过该通知（基类通知为空，解除职位的分支只适用于玩家派系），让 `SetFaction` 正常完成，编辑器也能切换到新派系。
 - **无效的 Ideology 职位分配**：Pawn Editor 直接列出 `Ideo.cachedPossibleRoles` 中的全部职位，不检查 `Precept_Role.ValidatePawn`。因此给原版规则拒绝的 Pawn 选择职位时，`Precept_RoleSingle.Assign` 会记录 `Invalid pawn assigned to ... role`，却仍然写入职位；随后同一项校验又会在 `RecacheActivity` 或加载时把职位移除。本补丁包装 Pawn Editor 职位菜单项的动作，并直接复用原版 `Precept_Role.ValidatePawn`：校验不通过时，点击职位会显示原因并跳过本次分配。覆盖的情况包括无派系、死亡或已销毁、玩家派系中不是自由非奴隶殖民者，以及不满足职位要求的 Pawn。职位菜单和 `None` 选项仍然可用，符合原版规则的 Pawn 不受影响。
-- **偏爱颜色保存**：Pawn Editor 的偏爱颜色回调把选中的颜色写入共享的 `ColorDef.color`，而不是改变 `pawn.story.favoriteColor` 所引用的 `ColorDef`。由于 `Pawn_StoryTracker` 只保存所引用 def 的名称，该编辑在重载/重启后会消失，并在本次会话剩余时间内影响其他使用该 def 的 Pawn。本补丁将匹配的 `ColorDef` 赋给 `pawn.story.favoriteColor`，而不修改共享 def；匹配通过游戏的 `IndistinguishableFrom` 比较进行（颜色冲突时优先 `Misc`/`Ideo`）。没有已加载 `ColorDef` 的自定义颜色会被拒绝并给出简短消息，从而保留之前的颜色。
+- **偏爱颜色保存**：Pawn Editor 的偏爱颜色回调把选中的颜色写入共享的 `ColorDef.color`，而不是改变 `pawn.story.favoriteColor` 所引用的 `ColorDef`。由于 `Pawn_StoryTracker` 只保存所引用 def 的名称，该编辑在重载/重启后会消失，并在本次会话剩余时间内影响其他使用该 def 的 Pawn。本补丁将匹配的 `ColorDef` 赋给 `pawn.story.favoriteColor`，而不修改共享 def；匹配通过游戏的 `IndistinguishableFrom` 比较进行（颜色冲突时优先 `Misc`/`Ideo`）。如果没有已加载的 `ColorDef` 与之匹配，本补丁会创建一个仅存在于运行时的 `ColorDef`，把 RGBA 数值编码进它的 defName，并在读取 `favoriteColorDef` 时按名称解析回来。因此任意自定义颜色都能在 Pawn Editor 文件以及正常游戏存档中保存和重载。
 - **编辑器已打开时的 DevButton**：Pawn Editor 在调试工具栏中的按钮每次点击都会新建一个编辑器。编辑器启用了点击外部关闭，所以在编辑器已打开时按下按钮会先关闭编辑器，松开时按钮又把它重新打开。本补丁会抑制同一次工具栏点击引起的重新打开，游戏内编辑器和开局角色编辑器都适用，因此此时点击该按钮只会关闭编辑器，再次点击才会打开。
 
 ## 依赖与加载顺序
@@ -51,8 +49,17 @@
 - 现有的 Pawn Editor 1.6 内联 XML 文件仍然兼容。
 - 在 1.7 引用 bug 生效期间保存的 Pawn 文件只包含 LoadID，缺少被引用对象的数据。应用本补丁后，这些 Pawn 必须重新保存。
 - 用旧版 Pawn Editor 或旧版补丁改过的“偏爱颜色”从未以新颜色写入存档，文件里仍是原来那个颜色定义的名字。更新到 1.3.0 后，请重新选择一次想要的颜色并再次保存该 Pawn。
+- 自定义偏爱颜色会以 RGBA 文本保存在 `ColorDef` 引用中。读取时补丁会用原版颜色解析器解析这段文本，并还原成一个仅存在于运行时的 `ColorDef`。读取这种自定义颜色需要本补丁生效；没有本补丁时，RimWorld 会报告找不到该 `ColorDef`，偏爱颜色会变为空。预设颜色仍使用正常的 def 名称。
 - 日志前缀：`[Pawn Editor Unofficial Fix]`。启动时补丁会记录各项修复（FavoriteColor、Animal/Mech Age、No Faction 分类限制、Ideology 职位与派系切换、Ideology 职位分配拦截、Equipment/Loot 行删除、已 discard 保护、Pawn 删除准备、关系清理、Copy/Paste、DevButton 开关）是否安装成功。
 
 ## 构建
 
-需要 .NET 10 SDK、RimWorld 1.7 的 `Assembly-CSharp.dll` 和 `UnityStubs.dll`、Harmony 3 的 `0Harmony.dll`，以及 Pawn Editor 1.7 的 `PawnEditor.dll`。
+需要 .NET 10 SDK、游戏根目录下 RimWorld 1.7 的 `Assembly-CSharp.dll` 和 `UnityStubs.dll`、Harmony 3 的 `0Harmony.dll`，以及 Pawn Editor 1.7 的 `PawnEditor.dll`。
+
+在仓库根目录执行：
+
+```powershell
+dotnet build PawnEditorUnofficialFix.csproj
+```
+
+项目会直接生成 `Assemblies\PawnEditorUnofficialFix.dll`。默认引用路径写在 csproj 里；如果你的安装路径不同，可以用 `-p:RimWorldDir=...`、`-p:WorkshopDir=...`、`-p:HarmonyDll=...` 或 `-p:PawnEditorDll=...` 覆盖。

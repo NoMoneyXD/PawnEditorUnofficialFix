@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
 using System.Reflection;
+using System.Xml;
 using HarmonyLib;
 using RimWorld;
 using UnityEngine;
@@ -10,18 +13,32 @@ namespace PawnEditorUnofficialFix
 {
     public static partial class UnofficialFixPatches
     {
-        private const string FavoriteColorMessageKey = "PawnEditorUnofficialFix.FavoriteColorMustBePreset";
+        /// <summary>
+        /// Pawn Editor's favorite-color callback writes the picked color into the shared
+        /// ColorDef.color. Pawn_StoryTracker, however, persists only the ColorDef reference
+        /// (favoriteColorDef), so that edit changes every pawn using the def for the rest of the
+        /// session and is lost after reload. The callback is replaced with an assignment to
+        /// pawn.story.favoriteColor: a matching loaded preset when one exists, otherwise a
+        /// runtime-only ColorDef whose defName is the color's RGBA text.
+        ///
+        /// The synthetic def stays out of DefDatabase so it never appears in the picker palette
+        /// or in vanilla random favorite-color selection. Its defName is persisted by the normal
+        /// Scribe_Defs.Look path, and Scribe_Defs.Look resolves it back to a ColorDef on load
+        /// (both for Pawn Editor files and for normal colony saves). Because UnityEngine.Color's
+        /// ToString format is "RGBA(r, g, b, a)" with three decimals, this is the same text that
+        /// Scribe_Values writes for Pawn Editor's hairColor, skinColorOverride and apparel color:
+        ///     <favoriteColorDef>RGBA(1.000, 0.000, 0.012, 1.000)</favoriteColorDef>
+        /// Files from 1.7.0 that used the old PawnEditorUnofficialFix_FavoriteColor_RGBA_* hex
+        /// defName are still recognized and rewritten in the RGBA form on the next save.
+        /// </summary>
+        private const string LegacyCustomFavoriteColorDefPrefix = "PawnEditorUnofficialFix_FavoriteColor_RGBA_";
+        private const int LegacyCustomFavoriteColorHexLength = 16; // 4 channels x 4 hex digits (16 bits each).
 
         private static FieldInfo favoriteColorPawnField;
 
-        /// <summary>
-        /// Pawn Editor 1.7's "Pick color" callback in TabWorker_Bio_Humanlike.DoLeft is compiled from:
-        ///     color => pawn.story.favoriteColor.color = color
-        /// favoriteColor is a reference to a shared ColorDef, and Pawn_StoryTracker saves only that
-        /// reference's defName. Mutating the ColorDef changes the displayed color of every pawn using
-        /// that def in the current session, while the saved XML still names the old def, so the edit
-        /// disappears on reload. Replace the callback body with an assignment of a matching ColorDef.
-        /// </summary>
+        private static readonly Dictionary<string, ColorDef> customFavoriteColorDefs =
+            new Dictionary<string, ColorDef>(StringComparer.Ordinal);
+
         private static void InstallFavoriteColorPatch(Harmony harmony)
         {
             MethodInfo callback = FindFavoriteColorCallback(out FieldInfo pawnField);
@@ -31,10 +48,35 @@ namespace PawnEditorUnofficialFix
             if (prefix == null)
                 throw new MissingMethodException(typeof(UnofficialFixPatches).FullName, nameof(FavoriteColorCallbackPrefix));
 
+            MethodInfo defLookDefinition = typeof(Scribe_Defs)
+                .GetMethods(BindingFlags.Public | BindingFlags.Static)
+                .SingleOrDefault(method =>
+                {
+                    if (method.Name != nameof(Scribe_Defs.Look) || !method.IsGenericMethodDefinition) return false;
+                    ParameterInfo[] parameters = method.GetParameters();
+                    return parameters.Length == 2 && parameters[0].ParameterType.IsByRef &&
+                           parameters[1].ParameterType == typeof(string);
+                });
+            if (defLookDefinition == null)
+                throw new MissingMethodException(typeof(Scribe_Defs).FullName,
+                    nameof(Scribe_Defs.Look) + "<T>(ref T, string)");
+
+            // Harmony 3's open-generic + generic-prefix combination is not reliable on RimWorld 1.7's
+            // runtime. Patch the exact closed instantiation that Pawn_StoryTracker calls instead.
+            MethodInfo defLook = defLookDefinition.MakeGenericMethod(typeof(ColorDef));
+
+            MethodInfo defLookPrefix = typeof(UnofficialFixPatches)
+                .GetMethod(nameof(FavoriteColorDefLookPrefix), BindingFlags.NonPublic | BindingFlags.Static);
+            if (defLookPrefix == null)
+                throw new MissingMethodException(typeof(UnofficialFixPatches).FullName,
+                    nameof(FavoriteColorDefLookPrefix));
+
             favoriteColorPawnField = pawnField;
             harmony.Patch(callback, prefix: new HarmonyMethod(prefix));
+            harmony.Patch(defLook, prefix: new HarmonyMethod(defLookPrefix));
             Log.Message("[Pawn Editor Unofficial Fix] Installed FavoriteColor save fix on " +
-                        callback.DeclaringType?.FullName + "." + callback.Name);
+                        callback.DeclaringType?.FullName + "." + callback.Name +
+                        " and custom favorite-color resolving on Scribe_Defs.Look<ColorDef>");
         }
 
         private static MethodInfo FindFavoriteColorCallback(out FieldInfo pawnField)
@@ -86,9 +128,8 @@ namespace PawnEditorUnofficialFix
         }
 
         /// <summary>
-        /// Runs instead of the original lambda that wrote to the shared ColorDef. Only a loaded ColorDef
-        /// can be persisted in favoriteColorDef, so a custom picker color with no matching ColorDef is
-        /// rejected with a message instead of being silently lost.
+        /// Runs instead of Pawn Editor's lambda. Any RGBA value is accepted: a loaded ColorDef is
+        /// preferred when its color matches, otherwise a private synthetic ColorDef is created.
         /// </summary>
         private static bool FavoriteColorCallbackPrefix(object __instance, Color __0)
         {
@@ -99,15 +140,7 @@ namespace PawnEditorUnofficialFix
 
                 ColorDef colorDef = FindFavoriteColorDef(__0, DefDatabase<ColorDef>.AllDefsListForReading);
                 if (colorDef == null)
-                {
-                    Messages.Message(FavoriteColorMessageKey.Translate(), MessageTypeDefOf.RejectInput, false);
-                    Log.WarningOnce("[Pawn Editor Unofficial Fix] Favorite color was not changed because no loaded ColorDef " +
-                                    "has RGBA(" + __0.r.ToString("0.###") + ", " + __0.g.ToString("0.###") + ", " +
-                                    __0.b.ToString("0.###") + ", " + __0.a.ToString("0.###") +
-                                    "). Favorite colors are saved as a ColorDef reference, so a preset/palette color is required.",
-                        0x54480006);
-                    return false;
-                }
+                    colorDef = GetOrCreateCustomFavoriteColorDef(CustomFavoriteColorDefNameFor(__0));
 
                 pawn.story.favoriteColor = colorDef;
                 return false;
@@ -118,6 +151,30 @@ namespace PawnEditorUnofficialFix
                 // Never fall through to the original callback: it mutates a shared ColorDef.
                 return false;
             }
+        }
+
+        /// <summary>
+        /// Scribe_Defs.Look&lt;ColorDef&gt; is the path Pawn_StoryTracker uses for favoriteColorDef.
+        /// For a custom favorite color the XML holds the RGBA text as the def reference, so recreate
+        /// a ColorDef from that text before the original resolution can report a missing def.
+        /// Only the ColorDef instantiation is patched; all other def types are unaffected.
+        /// </summary>
+        private static bool FavoriteColorDefLookPrefix(ref ColorDef value, string label)
+        {
+            if (Scribe.mode != LoadSaveMode.LoadingVars) return true;
+
+            XmlNode node = Scribe.loader.curXmlParent?[label];
+            if (node == null) return true;
+
+            string defName = node.InnerText;
+            if (!TryParseCustomFavoriteColorDefName(defName, out _)) return true;
+
+            // If a real ColorDef with this name exists (a mod or a later version of this fix added
+            // it), let the original resolution handle it as usual.
+            if (DefDatabase<ColorDef>.GetNamedSilentFail(defName) != null) return true;
+
+            value = GetOrCreateCustomFavoriteColorDef(defName);
+            return false;
         }
 
         internal static ColorDef FindFavoriteColorDef(Color color, IList<ColorDef> candidates)
@@ -139,5 +196,111 @@ namespace PawnEditorUnofficialFix
             return other;
         }
 
+        private static ColorDef GetOrCreateCustomFavoriteColorDef(string defName)
+        {
+            // Only reached for names produced by CustomFavoriteColorDefNameFor or parsed by
+            // TryParseCustomFavoriteColorDefName, so the color can always be decoded.
+            if (!TryParseCustomFavoriteColorDefName(defName, out Color color))
+                throw new FormatException("Not a custom favorite-color defName: " + defName);
+
+            // Always use the canonical RGBA text as the defName. A color loaded from the legacy
+            // 1.7.0 hex format is therefore rewritten in the RGBA format the next time it is saved.
+            string canonicalDefName = CustomFavoriteColorDefNameFor(color);
+            if (customFavoriteColorDefs.TryGetValue(canonicalDefName, out ColorDef cached) && cached != null)
+                return cached;
+
+            if (!TryParseCustomFavoriteColorDefName(canonicalDefName, out Color canonicalColor))
+                throw new FormatException("Cannot decode the RGBA text for " + canonicalDefName);
+
+            ColorDef existing = DefDatabase<ColorDef>.GetNamedSilentFail(canonicalDefName);
+            if (existing != null)
+            {
+                customFavoriteColorDefs[canonicalDefName] = existing;
+                return existing;
+            }
+
+            ColorDef def = new ColorDef
+            {
+                defName = canonicalDefName,
+                // ColorDef.label is shown as {COLOR} in vanilla's FavoriteColorTooltip.
+                label = canonicalDefName,
+                description = string.Empty,
+                color = canonicalColor,
+                colorType = ColorType.Misc,
+                displayOrder = int.MaxValue,
+                displayInStylingStationUI = false,
+                randomlyPickable = false
+            };
+            def.ResolveDefNameHash();
+
+            customFavoriteColorDefs[canonicalDefName] = def;
+            return def;
+        }
+
+        /// <summary>
+        /// Exactly what Scribe_Values.Look&lt;Color&gt; writes for hairColor, skinColorOverride and
+        /// apparel colors: "RGBA(r, g, b, a)" with three decimal digits per channel.
+        /// </summary>
+        private static string CustomFavoriteColorDefNameFor(Color color)
+        {
+            return color.ToString();
+        }
+
+        private static bool TryParseCustomFavoriteColorDefName(string defName, out Color color)
+        {
+            color = default(Color);
+            if (TryParseRgbaColorDefName(defName, out color)) return true;
+            return TryParseLegacyHexColorDefName(defName, out color);
+        }
+
+        private static bool TryParseRgbaColorDefName(string defName, out Color color)
+        {
+            color = default(Color);
+            const string prefix = "RGBA(";
+            if (defName == null || !defName.StartsWith(prefix, StringComparison.Ordinal) ||
+                !defName.EndsWith(")", StringComparison.Ordinal))
+                return false;
+
+            int innerLength = defName.Length - prefix.Length - 1;
+            if (innerLength <= 0) return false;
+            string[] parts = defName.Substring(prefix.Length, innerLength).Split(',');
+            if (parts.Length != 4) return false;
+            for (int i = 0; i < parts.Length; i++)
+            {
+                if (!float.TryParse(parts[i].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out float channel) ||
+                    float.IsNaN(channel) || float.IsInfinity(channel))
+                    return false;
+            }
+
+            try
+            {
+                // Use the same parser Scribe uses for hairColor / skinColorOverride / apparel color.
+                color = ParseHelper.FromString<Color>(defName);
+                return true;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        private static bool TryParseLegacyHexColorDefName(string defName, out Color color)
+        {
+            color = default(Color);
+            if (defName == null || !defName.StartsWith(LegacyCustomFavoriteColorDefPrefix, StringComparison.Ordinal))
+                return false;
+
+            string hex = defName.Substring(LegacyCustomFavoriteColorDefPrefix.Length);
+            if (hex.Length != LegacyCustomFavoriteColorHexLength) return false;
+            if (!ulong.TryParse(hex, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out ulong packed))
+                return false;
+
+            ushort r = (ushort)(packed >> 48);
+            ushort g = (ushort)(packed >> 32);
+            ushort b = (ushort)(packed >> 16);
+            ushort a = (ushort)packed;
+            color = new Color(r / 65535f, g / 65535f, b / 65535f, a / 65535f);
+            return true;
+        }
     }
 }

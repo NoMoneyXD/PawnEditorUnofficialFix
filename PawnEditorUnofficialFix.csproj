@@ -1,0 +1,49 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Library</OutputType>
+    <AssemblyName>PawnEditorUnofficialFix</AssemblyName>
+    <RootNamespace>PawnEditorUnofficialFix</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+    <Deterministic>true</Deterministic>
+    <Optimize>true</Optimize>
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+    <OutputPath>Assemblies\</OutputPath>
+
+    <!-- Override these on the command line or through environment variables if the install paths differ. -->
+    <RimWorldDir Condition="'$(RimWorldDir)' == ''">C:\App\Steam\steamapps\common\RimWorld</RimWorldDir>
+    <WorkshopDir Condition="'$(WorkshopDir)' == ''">C:\App\Steam\steamapps\workshop\content\294100</WorkshopDir>
+    <HarmonyDll Condition="'$(HarmonyDll)' == ''">$(WorkshopDir)\2009463077\1.7\Assemblies\0Harmony.dll</HarmonyDll>
+    <PawnEditorDll Condition="'$(PawnEditorDll)' == ''">$(WorkshopDir)\3219801790\1.7\Assemblies\PawnEditor.dll</PawnEditorDll>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="Source\*.cs" />
+
+    <!-- RimWorld 1.7 (Waylith) provides UnityEngine.* through UnityStubs.dll. Never ship it with the mod. -->
+    <Reference Include="Assembly-CSharp">
+      <HintPath>$(RimWorldDir)\Assembly-CSharp.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityStubs">
+      <HintPath>$(RimWorldDir)\UnityStubs.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="0Harmony">
+      <HintPath>$(HarmonyDll)</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="PawnEditor">
+      <HintPath>$(PawnEditorDll)</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+</Project>

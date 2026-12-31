@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <LanguageData>
-    <PawnEditorUnofficialFix.FavoriteColorMustBePreset>最喜欢的颜色只能保存为游戏自带的预设颜色。请从色板的预设颜色中选择，不要使用滑块自定义。</PawnEditorUnofficialFix.FavoriteColorMustBePreset>
     <PawnEditorUnofficialFix.AgeCannotBeNegative>年龄不能为负数，已改回 0。</PawnEditorUnofficialFix.AgeCannotBeNegative>
     <PawnEditorUnofficialFix.RoleRequiresFaction>原版规则要求 Pawn 必须先有派系，才能担任职位。请先为该 Pawn 选择派系。</PawnEditorUnofficialFix.RoleRequiresFaction>
     <PawnEditorUnofficialFix.RoleRequiresFreeColonist>原版规则只允许玩家派系的自由、非奴隶殖民者担任职位。</PawnEditorUnofficialFix.RoleRequiresFreeColonist>
