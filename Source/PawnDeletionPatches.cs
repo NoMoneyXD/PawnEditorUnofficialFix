@@ -69,15 +69,19 @@ namespace PawnEditorUnofficialFix
                 throw new MissingMethodException(typeof(EditorUI).FullName, "DeletePawn(Pawn, List<Pawn>)");
             harmony.Patch(deletePawn, prefix: new HarmonyMethod(preparePrefix));
 
-            // The in-game left panel delete lambda calls OnDelete but never recaches, unlike the
-            // pregame lambda. Without this recache the deleted pawn stays in the left pawn list and
-            // the Faction Animal/Mech page keeps its cached rows.
-            MethodInfo leftPanelDelete = FindLeftPanelDeleteLambda();
-            harmony.Patch(leftPanelDelete, postfix: new HarmonyMethod(recachePostfix));
-
             // Faction overview delete confirmation callback and the Faction Animal/Mech delete
             // callbacks call Thing.Discard() on the row's Pawn directly. Prepare the Pawn before
             // they run, then recache the editor after they removed it from their lists.
+            //
+            // Deliberately no recache postfix on the in-game left-panel delete lambda. That lambda
+            // only calls PawnLister.OnDelete; Pawn Editor's Dialog_Confirm callback then removes the
+            // row from the left list by the index it captured when the dialog was opened. Rebuilding
+            // the list inside OnDelete (before the callback runs) invalidates that index: the
+            // callback removes an unrelated living Pawn, shifts the Colony/World headings, or throws
+            // ArgumentOutOfRangeException. The exception also leaves the confirm dialog open when
+            // "Don't ask again" made Dialog_Confirm.PostOpen auto-confirm. The left list is already
+            // updated by the original callback and UITable now refreshes its rows every Repaint, so
+            // no recache is needed here.
             MethodInfo thingDiscard = AccessTools.Method(typeof(Thing), nameof(Thing.Discard), new[] { typeof(bool) });
             int patchedLambdas = 0;
             patchedLambdas += PatchPawnDeleteLambdas(harmony, typeof(TabWorker_FactionOverview), thingDiscard,
@@ -89,8 +93,9 @@ namespace PawnEditorUnofficialFix
                     "expected 3 delete lambdas, found " + patchedLambdas);
 
             Log.Message("[Pawn Editor Unofficial Fix] Installed pawn delete preparation on PawnList.OnDelete, " +
-                        "EditorUI.DeletePawn, the left-panel delete lambda, and " + patchedLambdas +
-                        " FactionOverview/AnimalMech delete callbacks");
+                        "EditorUI.DeletePawn, and " + patchedLambdas +
+                        " FactionOverview/AnimalMech delete callbacks; the left-panel delete lambda is left " +
+                        "without a post-delete recache so its pending index-based row removals stay valid");
         }
 
         /// <summary>
@@ -137,6 +142,13 @@ namespace PawnEditorUnofficialFix
             }
         }
 
+        /// <summary>
+        /// Postfix for the FactionOverview/AnimalMech delete callbacks. Those callbacks remove the
+        /// Pawn from their own lists (and FactionOverview also from PawnList's lists) before they
+        /// return, so rebuilding here is safe. Do not attach this to the in-game left-panel delete
+        /// lambda: its caller still has to remove the row from PawnList's lists with an index
+        /// captured before the dialog opened.
+        /// </summary>
         private static void RefreshEditorAfterPawnDeletePostfix()
         {
             try
@@ -159,6 +171,22 @@ namespace PawnEditorUnofficialFix
         private static void PreparePawnForDiscard(Pawn pawn)
         {
             if (pawn == null || pawn.Discarded) return;
+
+            // A dead Pawn on a map (or in a grave/container/caravan) is held inside its Corpse.
+            // Removing and destroying only the Pawn leaves that Corpse spawned with an empty
+            // innerContainer. Corpse.DynamicDrawPhaseAt, Corpse.GetInspectString and the pawn
+            // character tab then throw NullReferenceException every frame, and a selected corpse can
+            // no longer be inspected. Keep the corpse and destroy it together with the Pawn.
+            Corpse corpse = null;
+            try
+            {
+                corpse = pawn.Corpse;
+            }
+            catch (Exception ex)
+            {
+                Log.ErrorOnce("[Pawn Editor Unofficial Fix] Failed to look up the corpse of a Pawn being " +
+                              "deleted: " + ex, 0x54480020);
+            }
 
             // A caravan member must leave the caravan before it can be destroyed/passed to the world.
             if (pawn.GetCaravan() is Caravan caravan)
@@ -196,6 +224,41 @@ namespace PawnEditorUnofficialFix
             // not hit Pawn.Discard's "Tried to discard a world pawn" early return.
             if (Find.WorldPawns.Contains(pawn))
                 Find.WorldPawns.RemovePawn(pawn);
+
+            // The pawn was removed from the corpse's innerContainer above, so the corpse is now
+            // empty. Remove it from whatever still holds it (map, grave, caravan container,
+            // transporter, ...) and destroy it. Thing.Destroy deselects a selected spawned corpse,
+            // which also clears the broken inspect pane / character tab.
+            if (corpse != null && !corpse.Destroyed)
+                DestroyCorpseOfDeletedPawn(corpse);
+        }
+
+        private static void DestroyCorpseOfDeletedPawn(Corpse corpse)
+        {
+            try
+            {
+                if (corpse == null || corpse.Destroyed) return;
+
+                // A corpse inside a grave/caravan/container is not spawned, and Thing.Destroy does
+                // not remove a contained thing from its holdingOwner. Detach it first so the
+                // container does not keep an empty, destroyed corpse.
+                if (!corpse.Spawned && corpse.holdingOwner != null)
+                    corpse.holdingOwner.Remove(corpse);
+
+                if (!corpse.Destroyed)
+                    corpse.Destroy(DestroyMode.Vanish);
+
+                // Corpse.Destroy normally notifies the colonist bar while the pawn is still inside.
+                // We emptied the corpse before destroying it, so do that notification ourselves.
+                if (Current.ProgramState == ProgramState.Playing)
+                    Find.ColonistBar.MarkColonistsDirty();
+            }
+            catch (Exception ex)
+            {
+                Log.ErrorOnce("[Pawn Editor Unofficial Fix] Failed to destroy the empty corpse of a deleted " +
+                              "Pawn; an empty corpse may remain and keep throwing map draw errors: " + ex,
+                    0x5448001F);
+            }
         }
 
         private static int PatchPawnDeleteLambdas(Harmony harmony, Type declaringType, MethodInfo discardMethod,
@@ -220,29 +283,6 @@ namespace PawnEditorUnofficialFix
                 }
             }
             return patched;
-        }
-
-        private static MethodInfo FindLeftPanelDeleteLambda()
-        {
-            MethodInfo onDelete = AccessTools.Method(typeof(PawnLister), nameof(PawnLister.OnDelete),
-                new[] { typeof(Pawn) });
-            foreach (Type nested in typeof(EditorUI).GetNestedTypes(BindingFlags.Public | BindingFlags.NonPublic))
-            {
-                FieldInfo pawnsField = nested.GetField("pawns",
-                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-                if (pawnsField == null || pawnsField.FieldType != typeof(List<Pawn>)) continue;
-
-                foreach (MethodInfo method in nested.GetMethods(BindingFlags.Instance | BindingFlags.Public |
-                                                                BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
-                {
-                    ParameterInfo[] parameters = method.GetParameters();
-                    if (method.ReturnType != typeof(void) || parameters.Length != 1 ||
-                        parameters[0].ParameterType != typeof(Pawn)) continue;
-                    if (CallsMethod(method, onDelete)) return method;
-                }
-            }
-
-            throw new MissingMethodException("Pawn Editor's in-game left-panel pawn delete lambda was not found.");
         }
 
         /// <summary>

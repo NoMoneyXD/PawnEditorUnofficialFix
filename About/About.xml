@@ -3,7 +3,7 @@
     <name>Pawn Editor Unofficial Fix</name>
     <author>NoMoneyXD</author>
     <packageId>nomoneyxd.pawneditorunofficialfix</packageId>
-    <modVersion>1.7.0</modVersion>
+    <modVersion>1.8.1</modVersion>
     <supportedVersions>
         <li>1.7</li>
     </supportedVersions>
@@ -25,5 +25,5 @@
         <li>Ludeon.RimWorld</li>
         <li>ISOREX.PawnEditor</li>
     </loadAfter>
-    <description>Unofficial Harmony bug-fix patch for Pawn Editor on RimWorld 1.7. Keeps saved pawn references and favorite colors, repairs Thought editing, keeps the Animal/Mech Age field in sync when switching pawns, keeps No Faction on the Humanlike category page, blocks invalid Ideology role assignments that vanilla rejects, refreshes the Gear and faction tabs when the editor opens, refreshes the editor after loading a pawn or Colony, and fixes item/pawn deletion, relation cleanup and Copy/Paste.</description>
+    <description>Unofficial Harmony bug-fix patch for Pawn Editor on RimWorld 1.7. Keeps saved pawn references and favorite colors, repairs Thought editing and pawn deletion, keeps editor tables in sync with in-place changes, keeps the Animal/Mech Age field in sync when switching pawns, keeps No Faction on the Humanlike category page, blocks invalid Ideology role assignments that vanilla rejects, refreshes the editor after loading a pawn or Colony, and fixes item deletion, relation cleanup and Copy/Paste.</description>
 </ModMetaData>

@@ -87,6 +87,32 @@ namespace PawnEditorUnofficialFix
             InstallThoughtPatches(harmony);
             InstallTableCachePatches(harmony);
 
+            bool tableAutoRefreshFixInstalled = false;
+            try
+            {
+                InstallUITableAutoRefreshPatch(harmony);
+                tableAutoRefreshFixInstalled = true;
+            }
+            catch (Exception ex)
+            {
+                Log.Error("[Pawn Editor Unofficial Fix] Could not install the automatic UITable row refresh. " +
+                          "The other fixes are still active, but tables can still show stale values after " +
+                          "in-place edits such as Gear > Quick actions > Repair all.\n" + ex);
+            }
+
+            bool pawnListIntegrityFixInstalled = false;
+            try
+            {
+                InstallPawnListIntegrityPatch(harmony);
+                pawnListIntegrityFixInstalled = true;
+            }
+            catch (Exception ex)
+            {
+                Log.Error("[Pawn Editor Unofficial Fix] Could not install the Pawn list duplicate guard. " +
+                          "The other fixes are still active, but a colony with a caravan can still show " +
+                          "Colony/World Pawn rows under the wrong headings or act on the wrong location.\n" + ex);
+            }
+
             bool favoriteColorFixInstalled = false;
             try
             {
@@ -255,6 +281,13 @@ namespace PawnEditorUnofficialFix
                         "Also installed the Thought row deletion fix. " +
                         "Also installed the table-cache refresh fixes (Gear, Equipment/Loot, Animal/Mech and " +
                         "Settlements tabs on editor open, and a full editor refresh after loading a file). " +
+                        (tableAutoRefreshFixInstalled
+                            ? "Also installed the automatic UITable row refresh (every table rebuilds its rows " +
+                              "at each Repaint)."
+                            : " WARNING: the automatic UITable row refresh was NOT installed (see error above).") +
+                        (pawnListIntegrityFixInstalled
+                            ? " Also installed the Pawn list duplicate guard. "
+                            : " WARNING: the Pawn list duplicate guard was NOT installed (see error above). ") +
                         (favoriteColorFixInstalled
                             ? "Also installed the FavoriteColor save fix."
                             : "WARNING: the FavoriteColor save fix was NOT installed (see error above).") +
