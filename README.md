@@ -19,6 +19,7 @@ An unofficial Harmony bug-fix patch for [Pawn Editor](https://steamcommunity.com
 ### Editor UI and lists
 
 - **Thought deletion**: each row's Delete button removes that row's own thought group.
+- **Trait deletion**: the removal is now applied after the left panel finishes drawing, so it no longer interrupts the Pawn Editor window.
 - **Reopened editors**: Gear, Equipment & Scattered Loot, Animal/Mech, Settlements and other tables show current rows when the editor is opened again.
 - **In-place edits**: table rows update after changes immediately.
 - **File loads**: loading a Pawn or a Colony refreshes the item snapshot, left Pawn list, faction overview, thoughts, gear and Animal/Mech Age field after the whole load has finished.

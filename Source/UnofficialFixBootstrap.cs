@@ -191,6 +191,33 @@ namespace PawnEditorUnofficialFix
                           "'null texture passed to GUI.DrawTexture' every frame.\n" + ex);
             }
 
+            bool elementStackReentrancyFixInstalled = false;
+            try
+            {
+                InstallElementStackReentrancyPatch(harmony);
+                elementStackReentrancyFixInstalled = true;
+            }
+            catch (Exception ex)
+            {
+                Log.Error("[Pawn Editor Unofficial Fix] Could not install the reentrant element-stack guard. " +
+                          "The other fixes are still active, but removing a Trait can still throw " +
+                          "ArgumentOutOfRangeException from GenUI.DrawElementStack and leave the editor's " +
+                          "scroll view unbalanced.\n" + ex);
+            }
+
+            bool traitDeletionDeferralFixInstalled = false;
+            try
+            {
+                InstallTraitDeletionDeferralPatch(harmony);
+                traitDeletionDeferralFixInstalled = true;
+            }
+            catch (Exception ex)
+            {
+                Log.Error("[Pawn Editor Unofficial Fix] Could not install the deferred Trait-removal guard. " +
+                          "The other fixes are still active, but removing a Trait from the left panel can " +
+                          "still interrupt the editor window while its element stack is being drawn.\n" + ex);
+            }
+
             bool preceptRoleFixInstalled = false;
             try
             {
@@ -333,6 +360,12 @@ namespace PawnEditorUnofficialFix
                         (healthIconFixInstalled
                             ? " Also installed the Health tab icon guard."
                             : " WARNING: the Health tab icon guard was NOT installed (see error above).") +
+                        (elementStackReentrancyFixInstalled
+                            ? " Also installed the reentrant element-stack guard for GenUI.DrawElementStack."
+                            : " WARNING: the reentrant element-stack guard was NOT installed (see error above).") +
+                        (traitDeletionDeferralFixInstalled
+                            ? " Also installed the deferred Trait-removal guard for the Pawn Editor left panel."
+                            : " WARNING: the deferred Trait-removal guard was NOT installed (see error above).") +
                         (preceptRoleFixInstalled
                             ? " Also installed the Ideology role faction-change null guard."
                             : " WARNING: the Ideology role faction-change null guard was NOT installed (see error above).") +

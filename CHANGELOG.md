@@ -1,3 +1,7 @@
+## 1.9.1
+
+- Fixed removing a Trait sometimes throwing `ArgumentOutOfRangeException` and interrupting the Pawn Editor window. Trait removal and its points recalculation are now deferred until the left panel has finished drawing.
+
 ## 1.9.0
 
 - Fixed the repeated `NullReferenceException` when choosing No Faction in a colony that contains factionless mechanoids or other unnamed Pawns. Now contains only named humanlike Pawns,.

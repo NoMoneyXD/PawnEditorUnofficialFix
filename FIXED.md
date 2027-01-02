@@ -27,6 +27,8 @@
 | UI-04 | 编辑器已打开时 DevButton 关闭后又立即重开 | 1.6.1 | `InstallDevButtonTogglePatch` |
 | UI-05 | 无派系机械体导致 No Faction 每帧空引用 | 1.9.0 | `InstallNoFactionHumanListFix` |
 | UI-06 | 生命值页没有状态图标时刷空贴图警告 | 1.9.0 | `InstallHealthIconPatch` |
+| UI-07 | 删除 Trait 时元素栈绘制抛出越界异常并中断窗口 | 1.9.1 | `InstallElementStackReentrancyPatch` |
+| UI-08 | 删除 Trait 在左侧面板绘制回调内立即修改特质与积分 | 1.9.1 | `InstallTraitDeletionDeferralPatch` |
 | ID-01 | 无派系角色持有者改派系时抛出空引用 | 1.5.0 | `InstallPreceptRoleNullOldFactionFix` |
 | ID-02 | 可以分配原版规则拒绝的 Ideology 职位 | 1.5.1 | `InstallRoleAssignmentGuardPatch` |
 | CP-01 | Copy/Paste 丢失物品、自我粘贴清空装备或列表不刷新 | 1.6.0 | `InstallCopyPastePatch` |
@@ -218,6 +220,31 @@
 - **根本原因：** 原绘图闭包在 Hediff 不流血时无条件执行 `GUI.DrawTexture(iconsRect, hediff.StateIcon.texture)`。没有状态图标的 Hediff 的 `StateIcon` 是 `TextureAndColor.None`，贴图为空，于是每个这样的行在每个 GUI pass 都记录一次 `[UnityDebug] null texture passed to GUI.DrawTexture`，足以在数秒内刷到日志上限。
 - **当前实现：** 前缀只在该 Hediff 不流血且 `hediff.StateIcon.HasValue` 为 false 时返回 `false`，跳过一次空贴图绘制；流血 Hediff 的流血图标和拥有状态图标的 Hediff 继续使用原闭包绘制，行为不变。这等价于原版 `HealthCardUtility` 在绘制前对 `TextureAndColor.HasValue` 的检查。
 - **影响范围：** 仅 Pawn Editor 生命值页的状态图标列，不修改 Hediff 或原版生命值面板。
+
+### UI-07 删除 Trait 时的元素栈重入
+
+- **首次处理版本：** 1.9.1。
+- **当前源码：** [`Source/ElementStackReentrancyPatch.cs`](Source/ElementStackReentrancyPatch.cs)。
+- **安装入口与补丁方法：** `InstallElementStackReentrancyPatch` 为两个开放泛型目标安装 `ElementStackReentrancyPrefix`（prefix）和 `ElementStackReentrancyFinalizer`（finalizer）。
+- **目标：** `Verse.GenUI.DrawElementStack<T>` 和 `Verse.GenUI.DrawElementStackVertical<T>`。
+- **根本原因：** 这两个方法把临时布局列表存放在私有静态字段 `tmpRects` 和 `tmpRects2` 中，因此不是可重入的。Pawn Editor 的 Trait 列表在 `DrawElementStack` 的绘制回调内调用 `TraitSet.RemoveTrait`；删除过程中触发的其他界面逻辑会再次绘制元素栈，内层调用清空外层仍在遍历的静态列表。外层回到循环末尾执行 `list.RemoveAt(0)` 时列表已经为空，于是抛出 `ArgumentOutOfRangeException`。异常从 `DoLeft` 逸出，跳过 `Widgets.EndScrollView()`，随后记录 `Mouse position stack is not empty. There were more calls to BeginScrollView than EndScrollView. Fixing.`。
+- **当前实现：** 前缀用线程内的深度计数识别嵌套调用。最外层调用完全沿用原版静态列表；只有内层调用会保存外层列表引用，并把静态字段临时替换为新列表。终结器在正常返回或异常退出时恢复外层列表并减少深度，因此正常绘制的结果和布局不变。横向和纵向方法共用 `tmpRects`，所以两者都安装。
+- **影响范围：** 全游戏所有 `GenUI.DrawElementStack<T>` 和 `DrawElementStackVertical<T>` 调用；无嵌套时沿用原版静态列表，发生嵌套时才为内层调用分配两个临时列表。
+- **维护备注：** 1.9.1 初版只安装本项，实际删除 Trait 时仍在同一调用点报错，因此 1.9.1 又加入了 UI-08，从 Pawn Editor 的删除流程避免在绘制回调内触发重入。本项保留为通用的元素栈重入防护。
+
+### UI-08 Trait 删除延迟到绘制结束
+
+- **首次处理版本：** 1.9.1。
+- **当前源码：** [`Source/TraitDeletionDeferralPatch.cs`](Source/TraitDeletionDeferralPatch.cs)。
+- **安装入口与补丁方法：** `InstallTraitDeletionDeferralPatch` 为 `PawnEditor.TabWorker_Bio_Humanlike.DoLeft` 安装 `TraitDeferralDoLeftPrefix`（prefix）和 `TraitDeferralDoLeftFinalizer`（finalizer），并安装 `DeferredTraitRemovePrefix`（prefix）与 `DeferredNotifyPointsPrefix`（prefix）。
+- **目标：**
+  - `PawnEditor.TabWorker_Bio_Humanlike.DoLeft(Rect, Pawn)`。
+  - `RimWorld.TraitSet.RemoveTrait(Trait, bool)`。
+  - `PawnEditor.PawnEditor.Notify_PointsUsed(float?)`。
+- **根本原因：** Trait 列表由 `GenUI.DrawElementStack` 绘制，而每行的删除按钮在绘制回调中直接调用 `TraitSet.RemoveTrait` 和 `PawnEditor.Notify_PointsUsed`。这会在绘制遍历尚未结束时修改特质集合、触发额外界面逻辑，并导致元素栈重入。仅给 `GenUI` 加通用防护仍未能覆盖实际调用路径。
+- **当前实现：** `DoLeft` 前缀记录当前 Pawn 的 `TraitSet` 并清空本帧队列。`DoLeft` 期间针对该 `TraitSet` 的 `RemoveTrait` 会进入队列并跳过原方法；紧跟在删除按钮后的 `Notify_PointsUsed` 也只在有排队删除时被抑制。`DoLeft` 终结器先清空守卫，让真实调用走原方法；随后按原顺序应用排队的删除，并统一调用一次 `Notify_PointsUsed`。正常返回和异常退出都会执行清理。
+- **行为差异：** 删除按钮点击后，当前这一帧的左侧列表仍按删除前的特质绘制，下一帧显示删除结果；删除操作本身和积分更新不会丢失。
+- **影响范围：** 仅在 `PawnEditor.TabWorker_Bio_Humanlike.DoLeft` 绘制同一个 Pawn 的 `TraitSet` 期间延迟删除；其他时间和其他 Pawn 的 `TraitSet.RemoveTrait` 仍直接执行。
 
 ## Ideology 职位
 
