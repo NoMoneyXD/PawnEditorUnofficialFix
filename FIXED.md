@@ -25,6 +25,8 @@
 | UI-02 | 动物/机械体年龄可以设为负数 | 1.4.0 | `InstallAnimalMechAgeLimitPatch` |
 | UI-03 | No Faction 下仍能选择 Animals/Mechs 标签组 | 1.5.0 | `InstallNoFactionCategoryFix` |
 | UI-04 | 编辑器已打开时 DevButton 关闭后又立即重开 | 1.6.1 | `InstallDevButtonTogglePatch` |
+| UI-05 | 无派系机械体导致 No Faction 每帧空引用 | 1.9.0 | `InstallNoFactionHumanListFix` |
+| UI-06 | 生命值页没有状态图标时刷空贴图警告 | 1.9.0 | `InstallHealthIconPatch` |
 | ID-01 | 无派系角色持有者改派系时抛出空引用 | 1.5.0 | `InstallPreceptRoleNullOldFactionFix` |
 | ID-02 | 可以分配原版规则拒绝的 Ideology 职位 | 1.5.1 | `InstallRoleAssignmentGuardPatch` |
 | CP-01 | Copy/Paste 丢失物品、自我粘贴清空装备或列表不刷新 | 1.6.0 | `InstallCopyPastePatch` |
@@ -196,6 +198,26 @@
 - **目标：** `Verse.WindowStack.CloseWindowsBecauseClicked(Window)` 和 `Verse.WindowStack.Add(Window)`。
 - **当前实现：** 编辑器启用点击窗口外关闭，而调试工具栏按钮位于编辑器下方。按下按钮会先关闭编辑器，松开时按钮又新建一个。前缀会在 `MouseDown` 时记录“这次按下命中了调试工具栏窗口且当时有打开的编辑器”；工具栏窗口 ID 固定为 `-1593759361`。当同一流程的松开事件调用 `Add(Dialog_PawnEditor_InGame)` 时，如果事件类型是按钮消费后的 `Used`（或未消费的 `MouseUp`），就不添加新窗口；下一次按下会先清除待处理状态。键盘快捷键等不是这次点击的松开，不会被抑制。
 - **历史：** 1.6.1 尝试在按钮动作处判断鼠标松开，但点击已经先关掉编辑器；1.6.2 的尝试没有成功。1.6.3 改为在按下控制关闭窗口的路径记录状态，并在添加窗口时抑制同一次点击引起的重开；这也是当前代码。
+
+### UI-05 No Faction 列表中的无派系机械体
+
+- **首次处理版本：** 1.9.0。
+- **当前源码：** [`Source/NoFactionHumanListPatch.cs`](Source/NoFactionHumanListPatch.cs)。
+- **安装入口与补丁方法：** `InstallNoFactionHumanListFix` 安装 `NoFactionHumanListPostfix`（postfix）和 `CreateLocationTablesPrefix`（prefix）。
+- **目标：** `PawnEditor.Utils.PawnEditor_PawnsFinder.GetHumanPawnsWithoutFaction()` 和 `PawnEditor.TabWorker_FactionOverview.CreateLocationTables(List<Pawn>, List<string>)`。
+- **根本原因：** `GetHumanPawnsWithoutFaction()` 只排除了普通动物，仍然返回无派系的机械体；机械体通常没有 `Name`（存档中为 `<name IsNull="True" />`）。No Faction 刷新调用 `CreateLocationTables` 时会执行 `pawns[i].Name.ToStringFull`，因此抛出 `NullReferenceException`。异常让 `needToRecacheNullFactionPawns` 保持为 `true`，左侧面板下一帧再次刷新，形成每帧一次的报错，并阻止编辑器界面绘制。该问题在存在无派系机械体的存档中即可触发，不需要其他 Mod 的代码报错。
+- **当前实现：** 后缀把无派系列表过滤为有 `Name` 的 `RaceProps.Humanlike` Pawn，与 UI-03 将 No Faction 限制在 Humans 分类的行为一致，也避免了之后选中机械体时套用 Humanlike 标签页。前缀只在参数存在空 Pawn、空 `Name`、空 `sections` 或 `sections` 短于 Pawn 列表时，改用仍然对齐的过滤副本；原方法随后按原逻辑构建表格。正常参数不受影响。
+- **影响范围：** 仅 Pawn Editor 的无派系列表刷新和派系概览表格构建。
+
+### UI-06 生命值页的空贴图警告
+
+- **首次处理版本：** 1.9.0。
+- **当前源码：** [`Source/HealthIconPatch.cs`](Source/HealthIconPatch.cs)。
+- **安装入口与补丁方法：** `InstallHealthIconPatch` 安装 `HealthIconDrawerPrefix`（prefix）。
+- **目标：** `PawnEditor.TabWorker_Health+<>c__DisplayClass9_1.<GetRows>b__0(Rect)`，即生命值表格第 0 列（状态图标）的编译器生成闭包。`FindHealthIconDrawer` 按“闭包持有 Hediff 字段、方法名包含 GetRows、接收一个 Rect、IL 中调用 `GUI.DrawTexture`”定位，不依赖固定的 DisplayClass 编号。
+- **根本原因：** 原绘图闭包在 Hediff 不流血时无条件执行 `GUI.DrawTexture(iconsRect, hediff.StateIcon.texture)`。没有状态图标的 Hediff 的 `StateIcon` 是 `TextureAndColor.None`，贴图为空，于是每个这样的行在每个 GUI pass 都记录一次 `[UnityDebug] null texture passed to GUI.DrawTexture`，足以在数秒内刷到日志上限。
+- **当前实现：** 前缀只在该 Hediff 不流血且 `hediff.StateIcon.HasValue` 为 false 时返回 `false`，跳过一次空贴图绘制；流血 Hediff 的流血图标和拥有状态图标的 Hediff 继续使用原闭包绘制，行为不变。这等价于原版 `HealthCardUtility` 在绘制前对 `TextureAndColor.HasValue` 的检查。
+- **影响范围：** 仅 Pawn Editor 生命值页的状态图标列，不修改 Hediff 或原版生命值面板。
 
 ## Ideology 职位
 

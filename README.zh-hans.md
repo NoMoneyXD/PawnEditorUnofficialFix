@@ -20,12 +20,14 @@
 
 - **Thought 删除**：每一行的删除按钮只删除该行自己的想法组。
 - **重新打开编辑器**：再次打开时，Gear、Equipment & Scattered Loot、Animal/Mech、Settlements 等表格会显示当前内容。
-- **就地修改**：执行 Gear > Quick actions > Repair all 等修改后，表格行会刷新，包括 HitPoints 列。
+- **就地修改**：执行修改后，表格行会刷新。
 - **加载文件**：加载 Pawn 或 Colony 时，会等整个加载完成后再刷新物品快照、左侧 Pawn 列表、派系概览、想法、装备和动物/机械体年龄栏。
 - **Pawn 列表**：当商队成员同时也是世界 Pawn 时，Colony、Caravan 和 World 分组仍保持对齐。
 - **动物/机械体年龄**：切换 Pawn 后，年龄栏显示当前 Pawn 的年龄，而不是上一个 Pawn 留在输入缓冲中的值。
 - **负年龄**：小于 0 的年龄会被设为 0，并显示提示。
 - **无派系分类**：保持选择 Human 分类，同时禁用 Animals 和 Mechs 分类选项。
+- **无派系与无派系机械体**：存档中存在无派系（且没有名字）的机械体时，选择无派系不再每帧抛出 `NullReferenceException`。无派系列表现在只包含有名字的 Humanlike Pawn。
+- **生命值图标**：没有状态图标的 Hediff 不再向 `GUI.DrawTexture` 传入空贴图，也不会再因此刷满 `null texture passed to GUI.DrawTexture` 警告。
 - **DevButton**：编辑器已打开时，点击调试工具栏按钮只会关闭编辑器，不会再立刻重新打开。
 
 ### 删除与清理

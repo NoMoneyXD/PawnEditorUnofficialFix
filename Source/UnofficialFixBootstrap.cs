@@ -164,6 +164,33 @@ namespace PawnEditorUnofficialFix
                           "can still show a Human pawn with the Animal/Mech tabs.\n" + ex);
             }
 
+            bool noFactionHumanListFixInstalled = false;
+            try
+            {
+                InstallNoFactionHumanListFix(harmony);
+                noFactionHumanListFixInstalled = true;
+            }
+            catch (Exception ex)
+            {
+                Log.Error("[Pawn Editor Unofficial Fix] Could not install the No Faction human list filter. " +
+                          "The other fixes are still active, but choosing No Faction in a colony with a " +
+                          "factionless mechanoid still throws NullReferenceException every frame and the " +
+                          "editor window cannot draw.\n" + ex);
+            }
+
+            bool healthIconFixInstalled = false;
+            try
+            {
+                InstallHealthIconPatch(harmony);
+                healthIconFixInstalled = true;
+            }
+            catch (Exception ex)
+            {
+                Log.Error("[Pawn Editor Unofficial Fix] Could not install the Health tab icon guard. " +
+                          "The other fixes are still active, but Hediffs without a state icon still log " +
+                          "'null texture passed to GUI.DrawTexture' every frame.\n" + ex);
+            }
+
             bool preceptRoleFixInstalled = false;
             try
             {
@@ -300,6 +327,12 @@ namespace PawnEditorUnofficialFix
                         (noFactionCategoryFixInstalled
                             ? " Also installed the No Faction category restriction."
                             : " WARNING: the No Faction category restriction was NOT installed (see error above).") +
+                        (noFactionHumanListFixInstalled
+                            ? " Also installed the No Faction human list filter and unnamed-Pawn table guard."
+                            : " WARNING: the No Faction human list filter was NOT installed (see error above).") +
+                        (healthIconFixInstalled
+                            ? " Also installed the Health tab icon guard."
+                            : " WARNING: the Health tab icon guard was NOT installed (see error above).") +
                         (preceptRoleFixInstalled
                             ? " Also installed the Ideology role faction-change null guard."
                             : " WARNING: the Ideology role faction-change null guard was NOT installed (see error above).") +

@@ -1,6 +1,11 @@
+## 1.9.0
+
+- Fixed the repeated `NullReferenceException` when choosing No Faction in a colony that contains factionless mechanoids or other unnamed Pawns. Now contains only named humanlike Pawns,.
+- Fixed the Health tab Hediffs without a state icon drawing a null texture.
+
 ## 1.8.1
 
-- Fixed automatic table refresh on RimWorld 1.7. The 1.8.0 implementation did not work reliably.
+- Fixed automatic table refresh. The 1.8.0 implementation did not work reliably.
 - Fixed the recurring errors after deleting a dead Pawn by removing the empty corpse as well.
 - Aligned the assembly version metadata with the mod version 1.8.1.
 

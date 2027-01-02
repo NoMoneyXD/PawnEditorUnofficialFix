@@ -20,12 +20,13 @@ An unofficial Harmony bug-fix patch for [Pawn Editor](https://steamcommunity.com
 
 - **Thought deletion**: each row's Delete button removes that row's own thought group.
 - **Reopened editors**: Gear, Equipment & Scattered Loot, Animal/Mech, Settlements and other tables show current rows when the editor is opened again.
-- **In-place edits**: table rows update after changes such as Gear > Quick actions > Repair all, including the HitPoints column.
+- **In-place edits**: table rows update after changes immediately.
 - **File loads**: loading a Pawn or a Colony refreshes the item snapshot, left Pawn list, faction overview, thoughts, gear and Animal/Mech Age field after the whole load has finished.
 - **Pawn list**: Colony, Caravan and World sections stay aligned when caravan members are also world Pawns.
 - **Animal/Mech Age**: switching Pawns shows the selected Pawn's age rather than the previous Pawn's buffered value.
 - **Negative age**: ages below zero are set to 0 with a notification.
-- **No Faction**: the Human category stays selected, and the Animals and Mechs category options are disabled.
+- **No Faction**: the Human category stays selected, and the Animals and Mechs category options are disabled. No Faction list now contains only named humanlike Pawns.
+- **Health icons**: Hediffs without a state icon no longer flood the log with warnings.
 - **DevButton**: clicking the debug toolbar button while an editor is open closes it without immediately reopening it.
 
 ### Deletion and cleanup
